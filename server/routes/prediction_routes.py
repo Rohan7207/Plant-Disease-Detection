@@ -1,70 +1,77 @@
 
-from pathlib import Path
-from uuid import uuid4
+import uuid
 
 from flask import Blueprint, jsonify, request
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from sqlalchemy import select
 
+from server.extensions import db
+from server.models.user import User
 from server.services.prediction_service import PredictionService
-from server.utils.exceptions import ValidationError
+from server.utils.exceptions import ValidationError, NotFoundError
 
 
 prediction_bp = Blueprint("prediction", __name__)
 
-UPLOAD_FOLDER = Path(__file__).resolve().parents[1] / "temp_uploads"
-
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
-
-# Initialize the prediction service once.
 prediction_service = PredictionService()
 
 
 @prediction_bp.route("/predict", methods=["POST"])
+@jwt_required()
 def predict():
 
-    # Validate uploaded file.
-    if "image" not in request.files:
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
         raise ValidationError(
-            "No image uploaded. Use the 'image' field."
+            "A valid JSON request body is required."
         )
 
-    image = request.files["image"]
+    allowed_fields = {
+        "image_asset_id",
+        "plant_id",
+        "batch_id"
+    }
 
-    if not image.filename:
-        raise ValidationError("No file selected.")
+    unsupported_fields = set(data.keys()) - allowed_fields
 
-    extension = Path(image.filename).suffix.lower()
+    if unsupported_fields:
+        raise ValidationError(
+            f"Unsupported fields: {', '.join(sorted(unsupported_fields))}"
+        )
 
-    if extension not in ALLOWED_EXTENSIONS:
-        raise ValidationError("Unsupported image format.")
+    if "image_asset_id" not in data:
+        raise ValidationError(
+            "image_asset_id is required."
+        )
 
-    UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
-
-    # Generate a unique server-side filename.
-    image_path = UPLOAD_FOLDER / f"{uuid4().hex}{extension}"
+    # Resolve authenticated user.
+    identity = get_jwt_identity()
 
     try:
-        image.save(image_path)
+        public_id = uuid.UUID(identity).bytes
 
-        result = prediction_service.predict_image(image_path)
+    except (ValueError, TypeError, AttributeError):
+        raise NotFoundError("User not found.")
 
-        # Handle image-quality validation failures.
-        if not result["success"]:
-            return jsonify({
-                "success": False,
-                "error": {
-                    "code": "IMAGE_QUALITY_VALIDATION_FAILED",
-                    "message": result.get(
-                        "error",
-                        "Image validation failed."
-                    ),
-                    "details": {
-                        "quality": result.get("quality")
-                    }
-                }
-            }), 422
+    user = db.session.scalar(
+        select(User).where(
+            User.public_id == public_id
+        )
+    )
 
-        return jsonify(result), 200
+    if not user:
+        raise NotFoundError("User not found.")
 
-    finally:
-        # Always remove the temporary uploaded image.
-        image_path.unlink(missing_ok=True)
+    # Run prediction and save its database record.
+    result = prediction_service.predict_uploaded_image(
+        user_id=user.id,
+        image_asset_id=data["image_asset_id"],
+        plant_public_id=data.get("plant_id"),
+        batch_public_id=data.get("batch_id")
+    )
+
+    return jsonify({
+        "success": True,
+        "data": result
+    }), 201
