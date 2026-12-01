@@ -1,324 +1,495 @@
 import { StatusBar } from 'expo-status-bar';
+import * as ImagePicker from 'expo-image-picker';
+import { File, UploadType } from 'expo-file-system';
+import { useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
-  TouchableOpacity,
-  SafeAreaView,
-  Image,
-  Alert,
-  ScrollView,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
+
+type PredictionResponse = {
+  success: boolean;
+  crop: string;
+  disease: string;
+  confidence: number;
+  quality?: {
+    warnings?: string[];
+  };
+  error?: {
+    code?: string;
+    message?: string;
+  } | string;
+};
+
+type DiseaseDetails = {
+  crop: string;
+  disease: string;
+  language: string;
+  name: string;
+  scientific_name?: string | null;
+  description: string;
+  symptoms: string[];
+  affected_parts: string[];
+  prevention: string[];
+  management: string[];
+};
+
+type DiseaseResponse = {
+  success: boolean;
+  data: DiseaseDetails;
+};
+
+const API_BASE_URL = (
+  process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:5000'
+).replace(/\/$/, '');
 
 export default function App() {
-  const [image, setImage] = useState<string | null>(null);
-  const [showResult, setShowResult] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
+  const [diseaseDetails, setDiseaseDetails] = useState<DiseaseDetails | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Select image from gallery
+  const validateImage = (asset: ImagePicker.ImagePickerAsset) => {
+    const mimeType = asset.mimeType?.toLowerCase() ?? '';
+    const extension = asset.uri.split('.').pop()?.toLowerCase().split(':')[0] ?? '';
+    const supportedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const supportedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+
+    if (
+      (mimeType && !supportedTypes.includes(mimeType)) ||
+      (!mimeType && !supportedExtensions.includes(extension))
+    ) {
+      return 'Unsupported image format. Use JPEG, PNG, or WEBP.';
+    }
+
+    if (
+      typeof asset.width === 'number' &&
+      typeof asset.height === 'number' &&
+      (asset.width < 128 || asset.height < 128)
+    ) {
+      return 'Image dimensions are too small. Use an image at least 128 x 128 pixels.';
+    }
+
+    if (typeof asset.fileSize === 'number' && asset.fileSize > 10 * 1024 * 1024) {
+      return 'Image is too large. Choose a file smaller than 10 MB.';
+    }
+
+    return null;
+  };
+
+  const setValidatedImage = (asset: ImagePicker.ImagePickerAsset) => {
+    const validationError = validateImage(asset);
+    if (validationError) {
+      Alert.alert('Image cannot be scanned', validationError);
+      return;
+    }
+
+    setSelectedImage(asset);
+    setPrediction(null);
+    setDiseaseDetails(null);
+    setErrorMessage(null);
+  };
+
   const selectImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Gallery Permission',
+        'Allow photo access to select a leaf image from your gallery.',
+      );
+      return;
+    }
+
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
+      allowsEditing: false,
+      quality: 0.9,
+      exif: false,
     });
 
     if (!result.canceled) {
-      setImage(result.assets[0].uri);
-      setShowResult(false);
+      setValidatedImage(result.assets[0]);
     }
   };
 
-  // Take photo using camera
   const takePhoto = async () => {
-    const permission =
-      await ImagePicker.requestCameraPermissionsAsync();
-
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       Alert.alert(
         'Camera Permission',
-        'Please allow camera access to take a plant photo.'
+        'Allow camera access to photograph one clear leaf.',
       );
       return;
     }
 
     const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1,
+      allowsEditing: false,
+      quality: 0.9,
+      exif: false,
     });
 
     if (!result.canceled) {
-      setImage(result.assets[0].uri);
-      setShowResult(false);
+      setValidatedImage(result.assets[0]);
     }
   };
 
-  // Temporary mock analysis
-  const analyzePlant = () => {
-    if (!image) {
-      Alert.alert('No Image', 'Please select or take a plant photo first.');
+  const fetchDiseaseDetails = async (crop: string, disease: string) => {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/diseases/${encodeURIComponent(crop)}/${encodeURIComponent(disease)}?language=en`,
+      );
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const payload = await response.json() as DiseaseResponse;
+      return payload.success ? payload.data : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const scanLeaf = async () => {
+    if (!selectedImage) {
+      Alert.alert('No image selected', 'Take a photo or select a leaf image first.');
       return;
     }
 
-    setShowResult(true);
+    if (isScanning) {
+      return;
+    }
+
+    setIsScanning(true);
+    setErrorMessage(null);
+    setPrediction(null);
+    setDiseaseDetails(null);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 120000);
+
+    try {
+      const mimeType = selectedImage.mimeType ??
+        (selectedImage.uri.toLowerCase().endsWith('.png')
+          ? 'image/png'
+          : selectedImage.uri.toLowerCase().endsWith('.webp')
+            ? 'image/webp'
+            : 'image/jpeg');
+      const imageFile = new File(selectedImage.uri);
+      const uploadResult = await imageFile.upload(`${API_BASE_URL}/api/predict`, {
+        httpMethod: 'POST',
+        uploadType: UploadType.MULTIPART,
+        fieldName: 'image',
+        mimeType,
+        signal: controller.signal,
+      });
+
+      let payload: PredictionResponse;
+      try {
+        payload = JSON.parse(uploadResult.body) as PredictionResponse;
+      } catch {
+        throw new Error(
+          uploadResult.status >= 500
+            ? 'The server encountered an error. Please try again.'
+            : 'The server returned an unexpected response.',
+        );
+      }
+
+      if (uploadResult.status < 200 || uploadResult.status >= 300 || !payload.success) {
+        if (payload.error && typeof payload.error === 'object') {
+          throw new Error(payload.error.message ?? 'The image could not be scanned.');
+        }
+        throw new Error(typeof payload.error === 'string' ? payload.error : 'The image could not be scanned.');
+      }
+
+      setPrediction(payload);
+      const details = await fetchDiseaseDetails(payload.crop, payload.disease);
+      setDiseaseDetails(details);
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        setErrorMessage('The scan timed out. Check your connection and try again.');
+      } else if (error instanceof Error) {
+        setErrorMessage(error.message);
+      } else {
+        setErrorMessage('Unable to connect to the server. Check your network and try again.');
+      }
+    } finally {
+      clearTimeout(timeoutId);
+      setIsScanning(false);
+    }
   };
 
-  // If result screen is active
-  if (showResult && image) {
+  const removeImage = () => {
+    setSelectedImage(null);
+    setPrediction(null);
+    setDiseaseDetails(null);
+    setErrorMessage(null);
+  };
+
+  const normalizedDisease = prediction?.disease?.replace(/[_\s-]/g, '').toLowerCase() ?? '';
+  const isHealthy = normalizedDisease.includes('healthy');
+
+  if (isScanning) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
         <StatusBar style="dark" />
+        <View style={styles.loadingScreen}>
+          <View style={styles.loadingIcon}>
+            <Text style={styles.loadingLeaf}>🌿</Text>
+          </View>
+          <ActivityIndicator size="large" color="#173F35" />
+          <Text style={styles.loadingTitle}>Scanning leaf</Text>
+          <Text style={styles.loadingText}>
+            Checking image quality and analyzing patterns...
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <View style={styles.header}>
-            <Text style={styles.emoji}>🌱</Text>
-
-            <Text style={styles.title}>
-              Detection Result
-            </Text>
-
-            <Text style={styles.subtitle}>
-              Sample result for UI testing
-            </Text>
+  if (prediction) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar style="dark" />
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.resultHeader}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back to scanner"
+              style={styles.iconButton}
+              onPress={() => setPrediction(null)}
+            >
+              <Text style={styles.iconButtonText}>‹</Text>
+            </Pressable>
+            <Text style={styles.headerTitle}>Scan result</Text>
+            <View style={styles.iconButtonSpacer} />
           </View>
 
-          {/* Plant Image */}
-          <View style={styles.resultCard}>
-            <Image
-              source={{ uri: image }}
-              style={styles.resultImage}
-            />
-
-            <Text style={styles.resultLabel}>
-              Crop
-            </Text>
-
-            <Text style={styles.resultValue}>
-              Tomato
-            </Text>
-
-            <Text style={styles.resultLabel}>
-              Possible Disease
-            </Text>
-
-            <Text style={styles.diseaseValue}>
-              Tomato Leaf Disease
-            </Text>
-
-            <Text style={styles.resultLabel}>
-              Confidence
-            </Text>
-
-            <Text style={styles.confidence}>
-              94%
-            </Text>
+          <View style={styles.resultImageCard}>
+            {selectedImage && (
+              <Image source={{ uri: selectedImage.uri }} style={styles.resultImage} />
+            )}
+            <View
+              style={[
+                styles.statusPill,
+                isHealthy ? styles.healthyPill : styles.diseasePill,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusPillText,
+                  isHealthy ? styles.healthyText : styles.diseaseText,
+                ]}
+              >
+                {isHealthy ? 'Healthy' : 'Disease detected'}
+              </Text>
+            </View>
           </View>
 
-          {/* Information */}
-          <View style={styles.infoCard}>
-            <Text style={styles.sectionTitle}>
-              📝 Symptoms
-            </Text>
-
-            <Text style={styles.sectionText}>
-              • Yellow or brown spots may appear on the leaves.
-            </Text>
-
-            <Text style={styles.sectionText}>
-              • Leaves may become dry or damaged.
-            </Text>
-
-            <Text style={styles.sectionText}>
-              • Plant growth may be affected.
-            </Text>
+          <View style={styles.resultSummary}>
+            <View style={styles.summaryText}>
+              <Text style={styles.resultLabel}>Crop</Text>
+              <Text style={styles.cropName}>{prediction.crop}</Text>
+              <Text style={styles.diseaseName}>
+                {diseaseDetails?.name ?? prediction.disease.replace(/_/g, ' ')}
+              </Text>
+            </View>
+            {typeof prediction.confidence === 'number' && (
+              <View style={styles.confidenceBadge}>
+                <Text style={styles.confidenceValue}>{prediction.confidence.toFixed(1)}%</Text>
+                <Text style={styles.confidenceLabel}>confidence</Text>
+              </View>
+            )}
           </View>
 
-          {/* Prevention */}
-          <View style={styles.infoCard}>
-            <Text style={styles.sectionTitle}>
-              🛡️ Prevention
-            </Text>
+          {diseaseDetails ? (
+            <>
+              {diseaseDetails.description && (
+                <View style={styles.detailCard}>
+                  <Text style={styles.detailTitle}>About</Text>
+                  <Text style={styles.detailText}>{diseaseDetails.description}</Text>
+                </View>
+              )}
 
-            <Text style={styles.sectionText}>
-              • Keep the leaves dry and provide good air circulation.
-            </Text>
+              {diseaseDetails.symptoms?.length > 0 && (
+                <View style={styles.detailCard}>
+                  <Text style={styles.detailTitle}>Symptoms</Text>
+                  {diseaseDetails.symptoms.map((item) => (
+                    <Text key={item} style={styles.bulletText}>•  {item}</Text>
+                  ))}
+                </View>
+              )}
 
-            <Text style={styles.sectionText}>
-              • Remove severely affected plant material.
-            </Text>
+              {diseaseDetails.affected_parts?.length > 0 && (
+                <View style={styles.detailCard}>
+                  <Text style={styles.detailTitle}>Affected parts</Text>
+                  {diseaseDetails.affected_parts.map((item) => (
+                    <Text key={item} style={styles.bulletText}>•  {item}</Text>
+                  ))}
+                </View>
+              )}
 
-            <Text style={styles.sectionText}>
-              • Monitor plants regularly for new symptoms.
-            </Text>
-          </View>
+              {diseaseDetails.prevention?.length > 0 && (
+                <View style={styles.detailCard}>
+                  <Text style={styles.detailTitle}>Prevention</Text>
+                  {diseaseDetails.prevention.map((item) => (
+                    <Text key={item} style={styles.bulletText}>•  {item}</Text>
+                  ))}
+                </View>
+              )}
 
-          {/* Management */}
-          <View style={styles.infoCard}>
-            <Text style={styles.sectionTitle}>
-              💡 Management
-            </Text>
+              {diseaseDetails.management?.length > 0 && (
+                <View style={styles.detailCard}>
+                  <Text style={styles.detailTitle}>Management</Text>
+                  {diseaseDetails.management.map((item) => (
+                    <Text key={item} style={styles.bulletText}>•  {item}</Text>
+                  ))}
+                </View>
+              )}
+            </>
+          ) : (
+            <View style={styles.detailCard}>
+              <Text style={styles.detailTitle}>Additional information unavailable</Text>
+              <Text style={styles.detailText}>
+                The backend did not return disease guidance for this result.
+              </Text>
+            </View>
+          )}
 
-            <Text style={styles.sectionText}>
-              • Follow locally appropriate plant disease management
-                guidance.
-            </Text>
-
-            <Text style={styles.sectionText}>
-              • Avoid spreading potentially infected plant material.
-            </Text>
-
-            <Text style={styles.sectionText}>
-              • Consult a qualified agricultural professional for
-                serious or uncertain cases.
-            </Text>
-          </View>
-
-          {/* Back Button */}
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => setShowResult(false)}
-          >
-            <Text style={styles.backButtonText}>
-              ← Back to Scan
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.warning}>
+          <View style={styles.warningCard}>
             <Text style={styles.warningText}>
-              ⚠️ This is a sample UI result. It is not a real AI
-              diagnosis. Real prediction will be connected to the
-              backend later.
+              AI predictions are decision support, not a substitute for expert field assessment.
             </Text>
           </View>
+
+          <Pressable
+            accessibilityRole="button"
+            style={styles.primaryButton}
+            onPress={() => setPrediction(null)}
+          >
+            <Text style={styles.primaryButtonText}>Scan another leaf</Text>
+          </Pressable>
         </ScrollView>
       </SafeAreaView>
     );
   }
 
-  // Main screen
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
-
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.emoji}>🌱</Text>
-
-          <Text style={styles.title}>
-            Plant Disease Detection
-          </Text>
-
-          <Text style={styles.subtitle}>
-            Detect plant diseases using AI
-          </Text>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topHeader}>
+          <View>
+            <Text style={styles.appEyebrow}>LEAF SCANNER</Text>
+            <Text style={styles.screenTitle}>Check your plant</Text>
+          </View>
+          <View style={styles.leafBadge}>
+            <Text style={styles.leafBadgeText}>🌿</Text>
+          </View>
         </View>
 
-        {/* Main Card */}
-        <View style={styles.card}>
-          {image ? (
+        <View style={styles.captureCard}>
+          {selectedImage ? (
             <Image
-              source={{ uri: image }}
-              style={styles.plantImage}
+              source={{ uri: selectedImage.uri }}
+              style={styles.previewImage}
+              resizeMode="contain"
             />
           ) : (
-            <Text style={styles.cardEmoji}>🍃</Text>
-          )}
-
-          <Text style={styles.cardTitle}>
-            {image ? 'Plant Image Selected' : 'Check Your Plant'}
-          </Text>
-
-          <Text style={styles.cardText}>
-            {image
-              ? 'Your image is ready for AI analysis.'
-              : 'Take a photo or select an image of your plant to identify possible diseases.'}
-          </Text>
-
-          {/* Gallery */}
-          <TouchableOpacity
-            style={styles.button}
-            onPress={selectImage}
-          >
-            <Text style={styles.buttonText}>
-              🖼️ Select Plant Image
-            </Text>
-          </TouchableOpacity>
-
-          {/* Camera */}
-          <TouchableOpacity
-            style={styles.cameraButton}
-            onPress={takePhoto}
-          >
-            <Text style={styles.cameraButtonText}>
-              📷 Take Plant Photo
-            </Text>
-          </TouchableOpacity>
-
-          {/* Analyze */}
-          {image && (
-            <TouchableOpacity
-              style={styles.analyzeButton}
-              onPress={analyzePlant}
-            >
-              <Text style={styles.analyzeButtonText}>
-                🤖 Analyze Plant
+            <View style={styles.emptyPreview}>
+              <View style={styles.emptyIcon}>
+                <Text style={styles.emptyIconText}>🌱</Text>
+              </View>
+              <Text style={styles.emptyTitle}>Add a clear leaf photo</Text>
+              <Text style={styles.emptyText}>
+                Use good lighting and keep the leaf in focus.
               </Text>
-            </TouchableOpacity>
+            </View>
+          )}
+
+          {selectedImage && (
+            <View style={styles.previewActions}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.previewAction}
+                onPress={takePhoto}
+              >
+                <Text style={styles.previewActionText}>Retake</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.previewActionMuted}
+                onPress={removeImage}
+              >
+                <Text style={styles.previewActionMutedText}>Remove</Text>
+              </Pressable>
+            </View>
           )}
         </View>
 
-        {/* How it works */}
-        <View style={styles.info}>
-          <Text style={styles.infoTitle}>
-            How it works
-          </Text>
+        {!selectedImage ? (
+          <View style={styles.captureActions}>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.primaryButton}
+              onPress={takePhoto}
+            >
+              <Text style={styles.primaryButtonText}>Open camera</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.secondaryButton}
+              onPress={selectImage}
+            >
+              <Text style={styles.secondaryButtonText}>Choose from gallery</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            style={styles.primaryButton}
+            onPress={scanLeaf}
+          >
+            <Text style={styles.primaryButtonText}>Scan leaf</Text>
+          </Pressable>
+        )}
 
-          <Text style={styles.infoText}>
-            1. 📸 Upload a plant image
-          </Text>
+        {errorMessage && (
+          <View style={styles.errorCard}>
+            <Text style={styles.errorTitle}>Scan unsuccessful</Text>
+            <Text style={styles.errorText}>{errorMessage}</Text>
+            {selectedImage && (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.retryButton}
+                onPress={scanLeaf}
+              >
+                <Text style={styles.retryButtonText}>Try again</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
 
-          <Text style={styles.infoText}>
-            2. 🤖 AI analyzes the image
-          </Text>
-
-          <Text style={styles.infoText}>
-            3. 🔍 Disease is identified
-          </Text>
-
-          <Text style={styles.infoText}>
-            4. 💡 Get plant information
-          </Text>
-        </View>
-
-        {/* Features */}
-        <View style={styles.features}>
-          <Text style={styles.featuresTitle}>
-            Features
-          </Text>
-
-          <Text style={styles.featureText}>
-            🌿 Plant disease detection
-          </Text>
-
-          <Text style={styles.featureText}>
-            📷 Camera and gallery support
-          </Text>
-
-          <Text style={styles.featureText}>
-            🤖 AI-based analysis
-          </Text>
-
-          <Text style={styles.featureText}>
-            📊 Disease information
-          </Text>
-
-          <Text style={styles.featureText}>
-            📋 Detection history
-          </Text>
+        <View style={styles.tipsCard}>
+          <Text style={styles.tipsTitle}>For a better result</Text>
+          <Text style={styles.tipText}>• Photograph one clear leaf</Text>
+          <Text style={styles.tipText}>• Use bright, natural lighting</Text>
+          <Text style={styles.tipText}>• Avoid blur and strong shadows</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -326,250 +497,365 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
     flex: 1,
-    backgroundColor: '#F4F9F4',
+    backgroundColor: '#F6F8F3',
+  },
+  scrollContent: {
     paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 40,
   },
-
-  header: {
+  topHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 30,
-    marginBottom: 25,
+    marginBottom: 18,
   },
-
-  emoji: {
-    fontSize: 50,
-    marginBottom: 8,
+  appEyebrow: {
+    color: '#6F7F75',
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 1.4,
   },
-
-  title: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#1B5E20',
-    textAlign: 'center',
+  screenTitle: {
+    color: '#173F35',
+    fontSize: 28,
+    fontWeight: '800',
+    marginTop: 4,
   },
-
-  subtitle: {
-    fontSize: 15,
-    color: '#666',
-    marginTop: 6,
-    textAlign: 'center',
+  leafBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#E2EFDF',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
-  card: {
+  leafBadgeText: {
+    fontSize: 24,
+  },
+  captureCard: {
+    height: 390,
+    borderRadius: 28,
+    overflow: 'hidden',
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 22,
+    borderWidth: 1,
+    borderColor: '#E4EAE5',
+  },
+  emptyPreview: {
+    flex: 1,
     alignItems: 'center',
-    elevation: 5,
+    justifyContent: 'center',
+    paddingHorizontal: 30,
   },
-
-  cardEmoji: {
-    fontSize: 55,
-    marginBottom: 10,
+  emptyIcon: {
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+    backgroundColor: '#EDF5EA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 18,
   },
-
-  plantImage: {
-    width: 220,
-    height: 220,
-    borderRadius: 15,
-    marginBottom: 15,
+  emptyIconText: {
+    fontSize: 44,
   },
-
-  cardTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#2E7D32',
-    marginBottom: 10,
+  emptyTitle: {
+    color: '#173F35',
+    fontSize: 20,
+    fontWeight: '800',
   },
-
-  cardText: {
-    fontSize: 15,
-    color: '#666',
+  emptyText: {
+    color: '#748078',
+    fontSize: 14,
+    lineHeight: 21,
     textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 20,
+    marginTop: 8,
   },
-
-  button: {
-    backgroundColor: '#2E7D32',
-    paddingVertical: 14,
-    borderRadius: 12,
+  previewImage: {
     width: '100%',
-    alignItems: 'center',
-    marginBottom: 10,
+    height: 330,
+    backgroundColor: '#111827',
   },
-
-  buttonText: {
+  previewActions: {
+    height: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 14,
+    gap: 8,
+  },
+  previewAction: {
+    backgroundColor: '#173F35',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  previewActionText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  previewActionMuted: {
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#CCD6CE',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  previewActionMutedText: {
+    color: '#52615A',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  captureActions: {
+    marginTop: 16,
+  },
+  primaryButton: {
+    minHeight: 54,
+    borderRadius: 16,
+    backgroundColor: '#173F35',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+  },
+  primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
-
-  cameraButton: {
-    borderWidth: 2,
-    borderColor: '#2E7D32',
-    paddingVertical: 12,
-    borderRadius: 12,
-    width: '100%',
+  secondaryButton: {
+    minHeight: 54,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#B9C7BD',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
-  },
-
-  cameraButtonText: {
-    color: '#2E7D32',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-
-  analyzeButton: {
-    backgroundColor: '#1B5E20',
-    paddingVertical: 14,
-    borderRadius: 12,
-    width: '100%',
-    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 10,
   },
-
-  analyzeButtonText: {
-    color: '#FFFFFF',
+  secondaryButtonText: {
+    color: '#173F35',
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '800',
   },
-
-  info: {
-    marginTop: 20,
-    backgroundColor: '#E8F5E9',
+  tipsCard: {
+    borderRadius: 18,
+    backgroundColor: '#EDF4E9',
+    marginTop: 18,
     padding: 18,
-    borderRadius: 15,
   },
-
-  infoTitle: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: '#1B5E20',
-    marginBottom: 10,
+  tipsTitle: {
+    color: '#173F35',
+    fontSize: 16,
+    fontWeight: '800',
+    marginBottom: 8,
   },
-
-  infoText: {
+  tipText: {
+    color: '#59675F',
     fontSize: 14,
-    color: '#444',
-    marginBottom: 6,
+    lineHeight: 23,
   },
-
-  features: {
-    marginTop: 20,
-    marginBottom: 30,
+  errorCard: {
+    backgroundColor: '#FFF1EF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#F3C9C2',
+    padding: 16,
+    marginTop: 16,
+  },
+  errorTitle: {
+    color: '#8A3428',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  errorText: {
+    color: '#7A514A',
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 5,
+  },
+  retryButton: {
+    alignSelf: 'flex-start',
+    marginTop: 12,
+  },
+  retryButtonText: {
+    color: '#8A3428',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  loadingScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 40,
+  },
+  loadingIcon: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    backgroundColor: '#E3EFE0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  loadingLeaf: {
+    fontSize: 52,
+  },
+  loadingTitle: {
+    color: '#173F35',
+    fontSize: 24,
+    fontWeight: '800',
+    marginTop: 18,
+  },
+  loadingText: {
+    color: '#748078',
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  resultHeader: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF',
-    padding: 18,
-    borderRadius: 15,
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#E1E7E2',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
-  featuresTitle: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: '#1B5E20',
+  iconButtonText: {
+    color: '#173F35',
+    fontSize: 30,
+    lineHeight: 32,
+  },
+  iconButtonSpacer: {
+    width: 40,
+  },
+  headerTitle: {
+    color: '#173F35',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  resultImageCard: {
+    height: 300,
+    borderRadius: 24,
+    overflow: 'hidden',
+    marginTop: 12,
+  },
+  resultImage: {
+    width: '100%',
+    height: '100%',
+  },
+  statusPill: {
+    position: 'absolute',
+    left: 14,
+    bottom: 14,
+    borderRadius: 18,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+  },
+  healthyPill: {
+    backgroundColor: '#E8F5E6',
+  },
+  diseasePill: {
+    backgroundColor: '#FFF0EE',
+  },
+  statusPillText: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  healthyText: {
+    color: '#2D6A43',
+  },
+  diseaseText: {
+    color: '#9A4A3E',
+  },
+  resultSummary: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 20,
+  },
+  summaryText: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  resultLabel: {
+    color: '#7C8981',
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  cropName: {
+    color: '#173F35',
+    fontSize: 20,
+    fontWeight: '800',
+    marginTop: 3,
+  },
+  diseaseName: {
+    color: '#52615A',
+    fontSize: 15,
+    marginTop: 3,
+  },
+  confidenceBadge: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    backgroundColor: '#E5EFE1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confidenceValue: {
+    color: '#173F35',
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  confidenceLabel: {
+    color: '#748078',
+    fontSize: 10,
+  },
+  detailCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E5EAE6',
+    padding: 16,
     marginBottom: 12,
   },
-
-  featureText: {
-    fontSize: 14,
-    color: '#444',
+  detailTitle: {
+    color: '#173F35',
+    fontSize: 16,
+    fontWeight: '800',
     marginBottom: 8,
   },
-
-  resultCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 20,
-    alignItems: 'center',
-    elevation: 5,
-  },
-
-  resultImage: {
-    width: 220,
-    height: 220,
-    borderRadius: 15,
-    marginBottom: 20,
-  },
-
-  resultLabel: {
+  detailText: {
+    color: '#59675F',
     fontSize: 14,
-    color: '#777',
-    marginTop: 10,
-  },
-
-  resultValue: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#2E7D32',
-    marginTop: 4,
-  },
-
-  diseaseValue: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#C62828',
-    textAlign: 'center',
-    marginTop: 4,
-  },
-
-  confidence: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1B5E20',
-    marginTop: 4,
-  },
-
-  infoCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 15,
-    padding: 18,
-    marginTop: 15,
-    elevation: 2,
-  },
-
-  sectionTitle: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: '#1B5E20',
-    marginBottom: 10,
-  },
-
-  sectionText: {
-    fontSize: 14,
-    color: '#444',
     lineHeight: 21,
-    marginBottom: 6,
   },
-
-  backButton: {
-    backgroundColor: '#2E7D32',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 20,
+  bulletText: {
+    color: '#59675F',
+    fontSize: 14,
+    lineHeight: 22,
   },
-
-  backButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
+  warningCard: {
+    backgroundColor: '#FFF7DF',
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 4,
   },
-
-  warning: {
-    backgroundColor: '#FFF3CD',
-    padding: 15,
-    borderRadius: 12,
-    marginTop: 15,
-    marginBottom: 30,
-  },
-
   warningText: {
+    color: '#715F35',
     fontSize: 13,
-    color: '#664D03',
-    textAlign: 'center',
     lineHeight: 19,
   },
 });
