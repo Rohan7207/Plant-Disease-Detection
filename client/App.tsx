@@ -17,10 +17,28 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { authenticateLocalUser, LocalAuthError, registerLocalUser } from './src/auth/localAuth';
 import { cropCatalog, demoPrediction, initialBatches, initialObservations, initialPlants } from './src/data/demoData';
 import { languageOptions, translations } from './src/i18n/translations';
+import {
+  loadPreferredLanguage,
+  persistScanImage,
+  saveLocalUserData,
+  savePreferredLanguage,
+} from './src/storage/userDataStore';
 import { palette, radii, spacing } from './src/theme/tokens';
-import type { Batch, DemoFormKind, LanguageCode, Observation, Plant, PlantCategory, Screen, Tab } from './src/types/demo';
+import type {
+  Batch,
+  DemoFormKind,
+  DemoUser,
+  LanguageCode,
+  Observation,
+  PersistedUserData,
+  Plant,
+  PlantCategory,
+  Screen,
+  Tab,
+} from './src/types/demo';
 
 const tabItems: { id: Tab; icon: string; key: string }[] = [
   { id: 'home', icon: '⌂', key: 'home' },
@@ -40,13 +58,21 @@ const parentScreens: Partial<Record<Screen, Screen>> = {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
+  const [authScreen, setAuthScreen] = useState<'welcome' | 'login' | 'signup'>('welcome');
+  const [currentUser, setCurrentUser] = useState<DemoUser | null>(null);
+  const [isAppReady, setIsAppReady] = useState(false);
+  const [userDataReady, setUserDataReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [persistenceError, setPersistenceError] = useState('');
+  const [authForm, setAuthForm] = useState({ fullName: '', email: '', password: '', confirmPassword: '' });
   const [selectedImage, setSelectedImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  const [plants, setPlants] = useState<Plant[]>(initialPlants);
-  const [batches, setBatches] = useState<Batch[]>(initialBatches);
+  const [plants, setPlants] = useState<Plant[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
   const [selectedPlant, setSelectedPlant] = useState<Plant>(initialPlants[0]);
   const [selectedBatch, setSelectedBatch] = useState<Batch>(initialBatches[0]);
   const [selectedObservation, setSelectedObservation] = useState<Observation>(initialObservations[0]);
-  const [observations, setObservations] = useState<Observation[]>(initialObservations);
+  const [observations, setObservations] = useState<Observation[]>([]);
   const [language, setLanguage] = useState<LanguageCode>('en');
   const [isScanning, setIsScanning] = useState(false);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
@@ -93,7 +119,54 @@ export default function App() {
   }, [historyFilter, historySearch, observations]);
 
   useEffect(() => {
+    let active = true;
+    void loadPreferredLanguage()
+      .then((savedLanguage) => {
+        if (active) setLanguage(savedLanguage);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setAuthError(error instanceof Error ? error.message : t('accountStorageError'));
+        }
+      })
+      .finally(() => {
+        if (active) setIsAppReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!currentUser || !userDataReady) return undefined;
+
+    const savedData: PersistedUserData = {
+      user: currentUser,
+      plants,
+      batches,
+      observations,
+      remindersEnabled,
+    };
+    void saveLocalUserData(savedData)
+      .then(() => setPersistenceError(''))
+      .catch((error: unknown) => {
+        setPersistenceError(error instanceof Error ? error.message : t('accountStorageError'));
+      });
+    return undefined;
+  }, [batches, currentUser, observations, plants, remindersEnabled, userDataReady]);
+
+  useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!currentUser) {
+        if (authScreen !== 'welcome') {
+          setAuthScreen('welcome');
+          setAuthError('');
+          return true;
+        }
+        return false;
+      }
+
       if (formKind) {
         setFormKind(null);
         return true;
@@ -112,7 +185,121 @@ export default function App() {
     });
 
     return () => subscription.remove();
-  }, [formKind, screen]);
+  }, [authScreen, currentUser, formKind, screen]);
+
+  const activateUser = (data: PersistedUserData) => {
+    setCurrentUser(data.user);
+    setLanguage(data.user.language);
+    setPlants(data.plants);
+    setBatches(data.batches);
+    setObservations(data.observations);
+    setRemindersEnabled(data.remindersEnabled);
+    setSelectedPlant(data.plants[0] ?? initialPlants[0]);
+    setSelectedBatch(data.batches[0] ?? initialBatches[0]);
+    setSelectedObservation(data.observations[0] ?? initialObservations[0]);
+    setSelectedImage(null);
+    setPersistenceError('');
+    setUserDataReady(true);
+    setScreen('home');
+    setAuthForm({ fullName: '', email: '', password: '', confirmPassword: '' });
+  };
+
+  const chooseLanguage = (code: LanguageCode) => {
+    setLanguage(code);
+    setAuthError('');
+    if (currentUser) {
+      setCurrentUser((user) => user ? { ...user, language: code } : user);
+    } else {
+      void savePreferredLanguage(code).catch((error: unknown) => {
+        setAuthError(error instanceof Error ? error.message : t('accountStorageError'));
+      });
+    }
+  };
+
+  const submitAuthForm = async () => {
+    const normalizedEmail = authForm.email.trim();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (authScreen === 'signup') {
+      if (authForm.fullName.trim().length < 2) {
+        setAuthError(t('nameRequired'));
+        return;
+      }
+      if (!emailPattern.test(normalizedEmail)) {
+        setAuthError(t('emailInvalid'));
+        return;
+      }
+      if (authForm.password.length < 8) {
+        setAuthError(t('passwordShort'));
+        return;
+      }
+      if (authForm.password !== authForm.confirmPassword) {
+        setAuthError(t('passwordMismatch'));
+        return;
+      }
+    } else if (!emailPattern.test(normalizedEmail) || !authForm.password) {
+      setAuthError(t('requiredFields'));
+      return;
+    }
+
+    setAuthBusy(true);
+    setAuthError('');
+    try {
+      const data = authScreen === 'signup'
+        ? await registerLocalUser(authForm.fullName, normalizedEmail, authForm.password, language)
+        : await authenticateLocalUser(normalizedEmail, authForm.password);
+      activateUser(data);
+    } catch (error) {
+      if (error instanceof LocalAuthError) {
+        setAuthError(error.reason === 'emailExists'
+          ? t('emailExists')
+          : error.reason === 'invalidCredentials'
+            ? t('credentialsInvalid')
+            : `${t('accountStorageError')} ${error.message}`);
+      } else {
+        setAuthError(error instanceof Error ? error.message : t('accountStorageError'));
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const logout = async () => {
+    if (!currentUser || !userDataReady) return;
+
+    try {
+      await saveLocalUserData({
+        user: currentUser,
+        plants,
+        batches,
+        observations,
+        remindersEnabled,
+      });
+    } catch (error) {
+      Alert.alert(
+        t('accountStorageError'),
+        error instanceof Error ? error.message : t('accountStorageError'),
+      );
+      return;
+    }
+
+    try {
+      await savePreferredLanguage(currentUser.language);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : t('accountStorageError'));
+    }
+
+    setUserDataReady(false);
+    setCurrentUser(null);
+    setPlants([]);
+    setBatches([]);
+    setObservations([]);
+    setRemindersEnabled(true);
+    setSelectedImage(null);
+    setScreen('home');
+    setAuthScreen('welcome');
+    setAuthForm({ fullName: '', email: '', password: '', confirmPassword: '' });
+    setPersistenceError('');
+  };
 
   const openDemoForm = (kind: DemoFormKind, batch?: Batch) => {
     setEditingBatchId(batch?.id ?? null);
@@ -321,26 +508,35 @@ export default function App() {
       return;
     }
 
-    if (isScanning) return;
+    if (isScanning || !currentUser) return;
 
     setIsScanning(true);
-    await new Promise<void>((resolve) => setTimeout(resolve, 1400));
-    setObservations((current) => [
-      {
-        id: `o${Date.now()}`,
-        crop: demoPrediction.crop,
-        disease: `${demoPrediction.disease} · demo sample`,
-        time: 'Just now',
-        date: 'Today',
-        status: 'Needs attention',
-        confidence: demoPrediction.confidence,
-        emoji: '🍅',
-        imageUri: selectedImage.uri,
-      },
-      ...current,
-    ]);
-    setIsScanning(false);
-    setScreen('result');
+    try {
+      const savedImageUri = await persistScanImage(currentUser.id, selectedImage.uri, selectedImage.mimeType);
+      await new Promise<void>((resolve) => setTimeout(resolve, 1400));
+      setObservations((current) => [
+        {
+          id: `o${Date.now()}`,
+          crop: demoPrediction.crop,
+          disease: `${demoPrediction.disease} · demo sample`,
+          time: 'Just now',
+          date: 'Today',
+          status: 'Needs attention',
+          confidence: demoPrediction.confidence,
+          emoji: '🍅',
+          imageUri: savedImageUri,
+        },
+        ...current,
+      ]);
+      setScreen('result');
+    } catch (error) {
+      Alert.alert(
+        t('scanSaveError'),
+        error instanceof Error ? error.message : t('accountStorageError'),
+      );
+    } finally {
+      setIsScanning(false);
+    }
   };
 
   const openPlant = (plant: Plant) => {
@@ -390,7 +586,9 @@ export default function App() {
           style={styles.avatar}
           onPress={() => setScreen('profile')}
         >
-          <Text style={styles.avatarText}>M</Text>
+          <Text style={styles.avatarText}>
+            {currentUser?.fullName.trim().charAt(0).toLocaleUpperCase() || 'P'}
+          </Text>
         </Pressable>
       </View>
     </View>
@@ -483,7 +681,7 @@ export default function App() {
 
   const renderHome = () => (
     <>
-      {renderHeader(t('welcome'), '🌿  PLANT DISEASE DETECTION · DEMO')}
+      {renderHeader(`${t('welcomePrefix')}, ${currentUser?.fullName ?? ''}`, '🌿  PLANT DISEASE DETECTION · DEMO')}
       <Text style={styles.welcomeNote}>{t('welcomeSub')}</Text>
 
       <View style={styles.heroCard}>
@@ -974,7 +1172,7 @@ export default function App() {
         {visibleObservations.map(renderObservation)}
       </View>
       {visibleObservations.length === 0 ? <Text style={styles.emptyState}>{t('emptyHistory')}</Text> : null}
-      <Text style={styles.historyFootnote}>History is kept in app memory for this demo and resets when the app restarts.</Text>
+      <Text style={styles.historyFootnote}>Your demo history is saved locally on this device and is visible only to this account.</Text>
     </>
   );
 
@@ -998,7 +1196,7 @@ export default function App() {
       </View>
       <View style={styles.simulationNotice}>
         <Text style={styles.simulationNoticeIcon}>ⓘ</Text>
-        <Text style={styles.simulationNoticeText}>This is sample history stored only in this app session. It is not a real diagnosis.</Text>
+        <Text style={styles.simulationNoticeText}>This sample history is stored locally for this account. It is not a real diagnosis.</Text>
       </View>
     </>
   );
@@ -1007,10 +1205,13 @@ export default function App() {
     <>
       {renderHeader(t('profileTitle'), 'GARDEN KEEPER')}
       <View style={styles.profileCard}>
-        <View style={styles.profileAvatar}><Text style={styles.profileAvatarText}>M</Text></View>
-        <Text style={styles.profileName}>Maya Rao</Text>
-        <Text style={styles.profileLocation}>maya@example.com · Demo account</Text>
-        <Text style={styles.profileLocation}>Bengaluru, Karnataka</Text>
+        <View style={styles.profileAvatar}>
+          <Text style={styles.profileAvatarText}>
+            {currentUser?.fullName.trim().charAt(0).toLocaleUpperCase() || 'P'}
+          </Text>
+        </View>
+        <Text style={styles.profileName}>{currentUser?.fullName}</Text>
+        <Text style={styles.profileLocation}>{currentUser?.email} · {t('demoAccount')}</Text>
         <View style={styles.memberPill}><Text style={styles.memberPillText}>🌿  Plant lover</Text></View>
       </View>
 
@@ -1048,7 +1249,7 @@ export default function App() {
             accessibilityState={{ selected: language === item.code }}
             key={item.code}
             style={styles.languageRow}
-            onPress={() => setLanguage(item.code)}
+            onPress={() => chooseLanguage(item.code)}
           >
             <Text style={styles.languageLabel}>{item.label}</Text>
             <View style={[styles.radio, language === item.code && styles.radioSelected]}>
@@ -1068,7 +1269,10 @@ export default function App() {
       <Pressable
         accessibilityRole="button"
         style={styles.secondaryButton}
-        onPress={() => Alert.alert(t('logoutTitle'), t('logoutText'), [{ text: t('done') }])}
+        onPress={() => Alert.alert(t('logoutTitle'), t('logoutText'), [
+          { text: t('cancel'), style: 'cancel' },
+          { text: t('logout'), style: 'destructive', onPress: () => { void logout(); } },
+        ])}
       >
         <Text style={styles.secondaryButtonLabel}>{t('logout')}</Text>
       </Pressable>
@@ -1120,6 +1324,187 @@ export default function App() {
       { key: 'area', label: t('growingArea'), placeholder: 'e.g. 0.3 acre' },
     ];
 
+  const renderAuthLanguageOptions = () => (
+    <View style={styles.authLanguageOptions}>
+      {languageOptions.map((item) => (
+        <Pressable
+          accessibilityRole="radio"
+          accessibilityState={{ selected: language === item.code }}
+          key={item.code}
+          style={[styles.authLanguageOption, language === item.code && styles.authLanguageOptionSelected]}
+          onPress={() => chooseLanguage(item.code)}
+        >
+          <Text style={[styles.authLanguageText, language === item.code && styles.authLanguageTextSelected]}>
+            {item.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  const renderAuthInput = (
+    field: keyof typeof authForm,
+    label: string,
+    placeholder: string,
+  ) => (
+    <View style={styles.authInputGroup}>
+      <Text style={styles.authInputLabel}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        autoCapitalize={field === 'email' ? 'none' : field === 'password' || field === 'confirmPassword' ? 'none' : 'words'}
+        autoComplete={field === 'fullName' ? 'name' : field === 'email' ? 'email' : 'off'}
+        keyboardType={field === 'email' ? 'email-address' : 'default'}
+        placeholder={placeholder}
+        placeholderTextColor={palette.muted}
+        returnKeyType={field === 'confirmPassword' || (authScreen === 'login' && field === 'password') ? 'done' : 'next'}
+        secureTextEntry={field === 'password' || field === 'confirmPassword'}
+        style={styles.authInput}
+        textContentType={field === 'fullName' ? 'name' : field === 'email' ? 'emailAddress' : 'none'}
+        value={authForm[field]}
+        onChangeText={(value) => setAuthForm((current) => ({ ...current, [field]: value }))}
+        onSubmitEditing={() => {
+          if (field === 'confirmPassword' || (authScreen === 'login' && field === 'password')) {
+            void submitAuthForm();
+          }
+        }}
+      />
+    </View>
+  );
+
+  const renderAuthScreen = () => (
+    <SafeAreaView style={[styles.safeArea, styles.authSafeArea]}>
+      <StatusBar style="dark" />
+      {!isAppReady ? (
+        <View style={styles.authLoading}>
+          <ActivityIndicator size="large" color={palette.green} />
+          <Text style={styles.authLoadingText}>{t('loading')}</Text>
+        </View>
+      ) : (
+        <KeyboardAvoidingView
+          style={styles.authKeyboard}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.authContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {authScreen === 'welcome' ? (
+              <>
+                <View style={styles.authBrand}>
+                  <View style={styles.authBrandMark}><Text style={styles.authBrandLeaf}>🌿</Text></View>
+                  <Text style={styles.authBrandName}>{t('brand')}</Text>
+                </View>
+                <View style={styles.authWelcomeCard}>
+                  <View style={styles.authIllustration}>
+                    <View style={styles.authIllustrationSun} />
+                    <Text style={styles.authIllustrationPlant}>🪴</Text>
+                    <Text style={styles.authIllustrationLeaf}>🍃</Text>
+                  </View>
+                  <Text style={styles.authWelcomeTitle}>{t('authWelcome')}</Text>
+                  <Text style={styles.authHeadline}>{t('authHeadline')}</Text>
+                  <Text style={styles.authSubtitle}>{t('authSubtitle')}</Text>
+                </View>
+
+                <View style={styles.authLanguageBlock}>
+                  <Text style={styles.authSectionLabel}>{t('chooseLanguage')}</Text>
+                  {renderAuthLanguageOptions()}
+                </View>
+
+                {authError ? <Text style={styles.authError}>{authError}</Text> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={authBusy}
+                  style={styles.authPrimaryButton}
+                  onPress={() => { setAuthScreen('login'); setAuthError(''); }}
+                >
+                  <Text style={styles.authPrimaryButtonText}>{t('loginAction')}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={authBusy}
+                  style={styles.authSecondaryButton}
+                  onPress={() => { setAuthScreen('signup'); setAuthError(''); }}
+                >
+                  <Text style={styles.authSecondaryButtonText}>{t('signupAction')}</Text>
+                </Pressable>
+                <Text style={styles.authDemoNote}>{t('authDemoNote')}</Text>
+              </>
+            ) : (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('backHome')}
+                  style={styles.authBackButton}
+                  onPress={() => { setAuthScreen('welcome'); setAuthError(''); }}
+                >
+                  <Text style={styles.authBackText}>‹</Text>
+                  <Text style={styles.authBackLabel}>{t('authWelcome')}</Text>
+                </Pressable>
+                <View style={styles.authFormHeader}>
+                  <View style={styles.authBrandMark}><Text style={styles.authBrandLeaf}>🌿</Text></View>
+                  <Text style={styles.authFormTitle}>
+                    {authScreen === 'signup' ? t('signupTitle') : t('loginTitle')}
+                  </Text>
+                  <Text style={styles.authFormSubtitle}>{t('authSubtitle')}</Text>
+                </View>
+                <View style={styles.authFormCard}>
+                  {authScreen === 'signup'
+                    ? renderAuthInput('fullName', t('fullName'), t('fullName'))
+                    : null}
+                  {renderAuthInput('email', t('email'), 'name@example.com')}
+                  {renderAuthInput('password', t('password'), '••••••••')}
+                  {authScreen === 'signup'
+                    ? renderAuthInput('confirmPassword', t('confirmPassword'), '••••••••')
+                    : null}
+                  {authError ? <Text accessibilityRole="alert" style={styles.authError}>{authError}</Text> : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: authBusy }}
+                    disabled={authBusy}
+                    style={[styles.authPrimaryButton, authBusy && styles.authButtonDisabled]}
+                    onPress={() => { void submitAuthForm(); }}
+                  >
+                    {authBusy
+                      ? <ActivityIndicator color={palette.white} />
+                      : <Text style={styles.authPrimaryButtonText}>
+                        {authScreen === 'signup' ? t('createAccount') : t('loginAction')}
+                      </Text>}
+                  </Pressable>
+                  <View style={styles.authSwitchRow}>
+                    <Text style={styles.authSwitchText}>
+                      {authScreen === 'signup' ? t('haveAccount') : t('noAccount')}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setAuthScreen(authScreen === 'signup' ? 'login' : 'signup');
+                        setAuthError('');
+                      }}
+                    >
+                      <Text style={styles.authSwitchAction}>
+                        {authScreen === 'signup' ? t('loginAction') : t('signupAction')}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+                <View style={styles.authLanguageBlock}>
+                  <Text style={styles.authSectionLabel}>{t('language')}</Text>
+                  {renderAuthLanguageOptions()}
+                </View>
+                <Text style={styles.authDemoNote}>{t('authDemoNote')}</Text>
+              </>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      )}
+    </SafeAreaView>
+  );
+
+  if (!currentUser) {
+    return renderAuthScreen();
+  }
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
@@ -1132,6 +1517,11 @@ export default function App() {
           ]}
           showsVerticalScrollIndicator={false}
         >
+          {persistenceError ? (
+            <Text accessibilityRole="alert" style={styles.persistenceWarning}>
+              {t('accountStorageError')} {persistenceError}
+            </Text>
+          ) : null}
           {renderContent()}
         </ScrollView>
         {!isScanning ? (
@@ -1172,7 +1562,7 @@ export default function App() {
             <Text style={styles.formTitle}>
               {formKind === 'plant' ? t('addPlant') : editingBatchId ? t('editBatch') : t('addBatch')}
             </Text>
-            <Text style={styles.formCaption}>Demo changes are kept locally and reset when the app restarts.</Text>
+            <Text style={styles.formCaption}>Demo changes are saved locally to this account on this device.</Text>
             <ScrollView style={styles.formScroll} keyboardShouldPersistTaps="handled">
               {formFields.map((field) => (
                 <View key={field.key} style={styles.formField}>
@@ -2853,5 +3243,286 @@ const styles = StyleSheet.create({
   tabLabelActive: {
     color: palette.green,
     fontWeight: '800',
+  },
+  authSafeArea: {
+    backgroundColor: '#F3F7F1',
+  },
+  authKeyboard: {
+    flex: 1,
+  },
+  authContent: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.xl,
+    paddingTop: 24,
+    paddingBottom: 28,
+  },
+  authLoading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  authLoadingText: {
+    color: palette.muted,
+    fontSize: 13,
+  },
+  authBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginBottom: 22,
+  },
+  authBrandMark: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    backgroundColor: '#E4EFDC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authBrandLeaf: {
+    fontSize: 23,
+  },
+  authBrandName: {
+    color: palette.deepGreen,
+    fontSize: 21,
+    fontWeight: '900',
+    letterSpacing: -0.5,
+  },
+  authWelcomeCard: {
+    minHeight: 270,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: palette.deepGreen,
+    borderRadius: 26,
+    padding: 22,
+    marginBottom: 22,
+  },
+  authIllustration: {
+    position: 'absolute',
+    right: 12,
+    top: 10,
+    width: 150,
+    height: 142,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authIllustrationSun: {
+    position: 'absolute',
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    right: 4,
+    top: 2,
+    backgroundColor: '#9BB888',
+    opacity: 0.46,
+  },
+  authIllustrationPlant: {
+    fontSize: 82,
+    marginTop: 20,
+  },
+  authIllustrationLeaf: {
+    position: 'absolute',
+    right: 2,
+    top: 4,
+    fontSize: 32,
+  },
+  authWelcomeTitle: {
+    color: '#D5E4CB',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    marginBottom: 11,
+  },
+  authHeadline: {
+    maxWidth: '90%',
+    color: palette.white,
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '900',
+    letterSpacing: -0.6,
+  },
+  authSubtitle: {
+    color: '#E0EADF',
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 9,
+  },
+  authLanguageBlock: {
+    marginBottom: 18,
+  },
+  authSectionLabel: {
+    color: palette.text,
+    fontSize: 12,
+    fontWeight: '800',
+    marginBottom: 9,
+  },
+  authLanguageOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  authLanguageOption: {
+    minHeight: 39,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 13,
+    backgroundColor: palette.white,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: palette.border,
+  },
+  authLanguageOptionSelected: {
+    borderColor: palette.green,
+    backgroundColor: '#E9F1E5',
+  },
+  authLanguageText: {
+    color: palette.muted,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  authLanguageTextSelected: {
+    color: palette.green,
+  },
+  authPrimaryButton: {
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+    backgroundColor: palette.green,
+    marginTop: 8,
+  },
+  authPrimaryButtonText: {
+    color: palette.white,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  authButtonDisabled: {
+    opacity: 0.7,
+  },
+  authSecondaryButton: {
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#C9D7C8',
+    backgroundColor: palette.white,
+    marginTop: 10,
+  },
+  authSecondaryButtonText: {
+    color: palette.green,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  authDemoNote: {
+    color: '#839087',
+    fontSize: 10,
+    lineHeight: 15,
+    textAlign: 'center',
+    marginTop: 16,
+    paddingHorizontal: 8,
+  },
+  authError: {
+    color: '#A64E3D',
+    backgroundColor: '#FFF1EC',
+    borderRadius: 12,
+    padding: 11,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 7,
+    marginBottom: 4,
+  },
+  authBackButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 40,
+    marginBottom: 20,
+  },
+  authBackText: {
+    color: palette.green,
+    fontSize: 29,
+    lineHeight: 32,
+    marginRight: 8,
+  },
+  authBackLabel: {
+    color: palette.green,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  authFormHeader: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  authFormTitle: {
+    color: palette.text,
+    fontSize: 23,
+    lineHeight: 29,
+    fontWeight: '900',
+    textAlign: 'center',
+    marginTop: 13,
+  },
+  authFormSubtitle: {
+    color: palette.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+    marginTop: 6,
+  },
+  authFormCard: {
+    ...cardShadow,
+    backgroundColor: palette.white,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: palette.border,
+    padding: 17,
+  },
+  authInputGroup: {
+    marginBottom: 13,
+  },
+  authInputLabel: {
+    color: palette.text,
+    fontSize: 11,
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  authInput: {
+    minHeight: 48,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: '#FBFCFA',
+    paddingHorizontal: 13,
+    color: palette.text,
+    fontSize: 13,
+  },
+  authSwitchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 16,
+  },
+  authSwitchText: {
+    color: palette.muted,
+    fontSize: 11,
+  },
+  authSwitchAction: {
+    color: palette.green,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  persistenceWarning: {
+    color: '#8E493A',
+    backgroundColor: '#FFF1EC',
+    borderRadius: 12,
+    padding: 11,
+    marginBottom: 12,
+    fontSize: 11,
+    lineHeight: 16,
   },
 });

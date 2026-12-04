@@ -1,4 +1,4 @@
-import type { Batch, CropCatalogItem, DemoPrediction, Observation, Plant } from '../types/demo';
+import type { Batch, CropCatalogItem, DemoPrediction, Observation, PersistedUserData, Plant } from '../types/demo';
 
 export const initialPlants: Plant[] = [
   {
@@ -178,3 +178,11 @@ export const demoPrediction: DemoPrediction = {
     'For a real concern, confirm with a local agricultural expert.',
   ],
 };
+
+export const createInitialUserData = (user: PersistedUserData['user']): PersistedUserData => ({
+  user,
+  plants: initialPlants.map((plant) => ({ ...plant })),
+  batches: initialBatches.map((batch) => ({ ...batch })),
+  observations: initialObservations.map((observation) => ({ ...observation })),
+  remindersEnabled: true,
+});

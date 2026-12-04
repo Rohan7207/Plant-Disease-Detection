@@ -65,3 +65,19 @@ export interface DemoPrediction {
 }
 
 export type DemoFormKind = 'plant' | 'batch';
+
+export interface DemoUser {
+  id: string;
+  fullName: string;
+  email: string;
+  language: LanguageCode;
+  createdAt: string;
+}
+
+export interface PersistedUserData {
+  user: DemoUser;
+  plants: Plant[];
+  batches: Batch[];
+  observations: Observation[];
+  remindersEnabled: boolean;
+}
