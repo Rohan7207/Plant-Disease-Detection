@@ -1,4 +1,4 @@
-
+﻿
 import os
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -45,12 +45,21 @@ class Config:
             "connect_timeout": 10
         }
     }
-    
+
     # JWT configuration
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+
+    if not JWT_SECRET_KEY:
+        raise RuntimeError("JWT_SECRET_KEY is missing from the .env file.")
+
     JWT_ACCESS_TOKEN_EXPIRES = 15 * 60       # 15 minutes
     JWT_REFRESH_TOKEN_EXPIRES = 30 * 24 * 60 * 60  # 30 days
     JWT_TOKEN_LOCATION = ["headers"]
+
+    # ImageKit storage configuration
+    IMAGEKIT_PUBLIC_KEY = os.getenv("IMAGEKIT_PUBLIC_KEY")
+    IMAGEKIT_PRIVATE_KEY = os.getenv("IMAGEKIT_PRIVATE_KEY")
+    IMAGEKIT_URL_ENDPOINT = os.getenv("IMAGEKIT_URL_ENDPOINT")
 
     # File upload configuration
     MAX_CONTENT_LENGTH = int(

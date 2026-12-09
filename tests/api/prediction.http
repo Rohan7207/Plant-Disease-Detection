@@ -1,0 +1,284 @@
+
+@baseUrl = http://127.0.0.1:5000/api
+
+### REGISTER SECOND TEST USER
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+    "full_name": "Prediction Isolation Tester",
+    "email": "predictiontester2@example.com",
+    "password": "PlantTest@456"
+}
+
+### 1. LOGIN
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "plantcrudtester@example.com",
+    "password": "PlantTest@123"
+}
+
+
+### LOGIN AS SECOND USER
+# @name loginSecond
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "predictiontester2@example.com",
+    "password": "PlantTest@456"
+}
+
+
+### USER ISOLATION TEST - ACCESS ANOTHER USER'S PREDICTION
+GET {{baseUrl}}/predictions/f3e0154c-27cf-4625-a2a9-a0d93745fa16
+Authorization: Bearer {{loginSecond.response.body.data.tokens.access_token}}
+
+
+### 2. FIRST PREDICTION
+# @name predict
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "a7d8e1f2-9c34-4b56-8d12-123456789abc"
+}
+
+### 3. RETRY SAME PREDICTION
+# @name predictRetry
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "a7d8e1f2-9c34-4b56-8d12-123456789abc"
+}
+
+### 4. INTENTIONAL RE-PREDICTION
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "b8e9f2a3-1d45-4c67-9e23-234567890abc"
+}
+
+### 2. SETUP: Existing idempotency key
+# This key was already used with image_asset_id 2.
+# @name existingKey
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "a7d8e1f2-9c34-4b56-8d12-123456789abc"
+}
+
+### 3. MISSING IDEMPOTENCY KEY
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2
+}
+
+### 4. INVALID IDEMPOTENCY KEY
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "not-a-valid-uuid"
+}
+
+### 5. EXISTING KEY WITH DIFFERENT IMAGE
+# Assuming image_asset_id 1 belongs to the same user.
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 1,
+    "idempotency_key": "a7d8e1f2-9c34-4b56-8d12-123456789abc"
+}
+
+### 6. EXISTING KEY WITH DIFFERENT PLANT
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "plant_id": "f147eb43-c575-4775-a45d-db42dbe841b6",
+    "idempotency_key": "a7d8e1f2-9c34-4b56-8d12-123456789abc"
+}
+
+### 7. EXISTING KEY WITH DIFFERENT BATCH
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "batch_id": "a8f06ff2-6fdb-4c8c-bce9-57d127a28e9c",
+    "idempotency_key": "a7d8e1f2-9c34-4b56-8d12-123456789abc"
+}
+
+### 8. BOTH PLANT AND BATCH
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "plant_id": "f147eb43-c575-4775-a45d-db42dbe841b6",
+    "batch_id": "cb60f06e-6e0c-4d56-a1e2-721c3df4e679",
+    "idempotency_key": "c9f0a3b4-2e56-4d78-8f34-345678901abc"
+}
+
+
+### 9. GET PREDICTION HISTORY
+# @name predictionHistory
+GET {{baseUrl}}/predictions
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 10. GET PREDICTION HISTORY - PAGINATION
+GET {{baseUrl}}/predictions?page=1&per_page=2
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 11. GET PREDICTION HISTORY - NEXT PAGE
+GET {{baseUrl}}/predictions?page=2&per_page=2
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 12. FILTER BY CROP
+GET {{baseUrl}}/predictions?crop_code=cauliflower
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 13. FILTER BY DISEASE
+GET {{baseUrl}}/predictions?disease_code=cauliflower_alternaria_leaf_spot
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 14. FILTER BY PLANT
+GET {{baseUrl}}/predictions?plant_id=f147eb43-c575-4775-a45d-db42dbe841b6
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 15. FILTER BY CROP BATCH
+GET {{baseUrl}}/predictions?batch_id=a8f06ff2-6fdb-4c8c-bce9-57d127a28e9c
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 16. GET PREDICTION DETAILS
+# Use a prediction UUID returned by the history endpoint.
+GET {{baseUrl}}/predictions/f3e0154c-27cf-4625-a2a9-a0d93745fa16
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 17. INVALID PREDICTION UUID
+GET {{baseUrl}}/predictions/invalid-id
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 18. INVALID PAGE NUMBER
+GET {{baseUrl}}/predictions?page=-1
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 19. INVALID PER PAGE
+GET {{baseUrl}}/predictions?per_page=abc
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 20. UNSUPPORTED QUERY PARAMETER
+GET {{baseUrl}}/predictions?unknown=value
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 21. BOTH PLANT AND BATCH FILTERS
+GET {{baseUrl}}/predictions?plant_id=f147eb43-c575-4775-a45d-db42dbe841b6&batch_id=a8f06ff2-6fdb-4c8c-bce9-57d127a28e9c
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 22. UNAUTHORIZED HISTORY REQUEST
+GET {{baseUrl}}/predictions
+
+### 23. UNAUTHORIZED DETAILS REQUEST
+GET {{baseUrl}}/predictions/f3e0154c-27cf-4625-a2a9-a0d93745fa16
+
+
+
+### CREATE PLANT-LINKED PREDICTION
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "plant_id": "f147eb43-c575-4775-a45d-db42dbe841b6",
+    "idempotency_key": "d2e6a731-8b49-4c52-a917-6f3d82e50b14"
+}
+
+### FILTER HISTORY BY PLANT
+GET {{baseUrl}}/predictions?plant_id=f147eb43-c575-4775-a45d-db42dbe841b6
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### GET PLANT-LINKED PREDICTION DETAILS
+GET {{baseUrl}}/predictions/08753bd2-72ce-4352-b4e3-500e626f7527
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### GET NEW PREDICTION DETAILS
+GET {{baseUrl}}/predictions/c1ffe2ed-5136-459a-9261-625b72d21989
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### CREATE CROP-BATCH-LINKED PREDICTION
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "batch_id": "a8f06ff2-6fdb-4c8c-bce9-57d127a28e9c",
+    "idempotency_key": "b4e8f621-2c93-47a1-9d85-6a2f31c7e940"
+}
+
+
+### FILTER HISTORY BY CROP BATCH
+GET {{baseUrl}}/predictions?batch_id=a8f06ff2-6fdb-4c8c-bce9-57d127a28e9c
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### GET CROP-BATCH-LINKED PREDICTION DETAILS
+GET {{baseUrl}}/predictions/6c7ce1f3-5061-4281-b0fa-a476b00d5d63
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### CREATE TEMPORARY TEST PLANT
+POST {{baseUrl}}/plants
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "History Deletion Test Plant",
+    "crop_code": "cauliflower",
+    "variety": "Test Variety"
+}
+
+### CREATE PREDICTION FOR DELETION TEST
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "plant_id": "87a01b1c-b076-4e78-9e7f-b06c1c2dc716",
+    "idempotency_key": "c5f9a821-3d74-4b62-a190-8e6f2c7d5130"
+}
+
+### DELETE TEMPORARY TEST PLANT
+DELETE {{baseUrl}}/plants/87a01b1c-b076-4e78-9e7f-b06c1c2dc716
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### CHECK DELETED PLANT RETENTION
+GET {{baseUrl}}/predictions/006b231a-e0db-4a60-9b09-66922a051cef
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}

@@ -2,6 +2,9 @@
 import json
 from pathlib import Path
 
+from server.models.crop import Crop
+from server.models.disease import Disease
+
 from server.utils.exceptions import NotFoundError, ValidationError
 
 
@@ -57,4 +60,79 @@ class DiseaseService:
             "affected_parts": disease_data["affected_parts"][language],
             "prevention": disease_data["prevention"][language],
             "management": disease_data["management"][language]
+        }
+
+    def get_all_crops(self):
+        crops = (
+            Crop.query
+            .filter_by(is_active=True)
+            .order_by(Crop.display_name.asc())
+            .all()
+        )
+
+        return [
+            {
+                "code": crop.code,
+                "display_name": crop.display_name,
+                "scientific_name": crop.scientific_name
+            }
+            for crop in crops
+        ]
+
+    def get_crop_by_code(self, crop_code):
+        crop_code = crop_code.strip().lower()
+
+        crop = Crop.query.filter_by(
+            code=crop_code,
+            is_active=True
+        ).first()
+
+        if crop is None:
+            raise NotFoundError(
+                f"No active crop found: {crop_code}"
+            )
+
+        return {
+            "code": crop.code,
+            "display_name": crop.display_name,
+            "scientific_name": crop.scientific_name
+        }
+
+    def get_crop_diseases(self, crop_code):
+        crop_code = crop_code.strip().lower()
+
+        crop = Crop.query.filter_by(
+            code=crop_code,
+            is_active=True
+        ).first()
+
+        if crop is None:
+            raise NotFoundError(
+                f"No active crop found: {crop_code}"
+            )
+
+        diseases = (
+            Disease.query
+            .filter_by(
+                crop_id=crop.id,
+                is_active=True
+            )
+            .order_by(Disease.display_name.asc())
+            .all()
+        )
+
+        return {
+            "crop": crop.code,
+            "display_name": crop.display_name,
+            "total_classes": len(diseases),
+            "classes": [
+                {
+                    "code": disease.code,
+                    "display_name": disease.display_name,
+                    "scientific_name": disease.scientific_name,
+                    "is_healthy": disease.is_healthy,
+                    "class_name": f"{crop.code}__{disease.code}"
+                }
+                for disease in diseases
+            ]
         }

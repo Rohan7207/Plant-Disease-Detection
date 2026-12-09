@@ -22,3 +22,38 @@ def get_disease_info(crop, disease):
         "success": True,
         "data": result
     }), 200
+    
+@disease_bp.route("/crops", methods=["GET"])
+def get_all_crops():
+    result = disease_service.get_all_crops()
+
+    return jsonify({
+        "success": True,
+        "data": {
+            "total": len(result),
+            "crops": result
+        }
+    }), 200
+
+
+@disease_bp.route("/crops/<string:crop>", methods=["GET"])
+def get_crop(crop):
+    result = disease_service.get_crop_by_code(crop)
+
+    return jsonify({
+        "success": True,
+        "data": result
+    }), 200
+
+
+@disease_bp.route(
+    "/crops/<string:crop>/diseases",
+    methods=["GET"]
+)
+def get_crop_diseases(crop):
+    result = disease_service.get_crop_diseases(crop)
+
+    return jsonify({
+        "success": True,
+        "data": result
+    }), 200
