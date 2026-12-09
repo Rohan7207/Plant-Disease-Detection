@@ -1,0 +1,88 @@
+
+@baseUrl = http://127.0.0.1:5000/api
+
+### 1. LOGIN
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "plantcrudtester@example.com",
+    "password": "PlantTest@123"
+}
+
+### 2. CREATE TEST CROP BATCH
+# @name createBatch
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Treatment Test Batch",
+    "crop_code": "rice",
+    "variety": "Basmati",
+    "planted_on": "2026-11-20",
+    "cultivated_area": 1.5,
+    "area_unit": "acre",
+    "plant_count": 500,
+    "location": "Treatment Test Field",
+    "notes": "Batch created for treatment API testing"
+}
+
+### 3. GET ALL CROP BATCHES
+GET {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 4. CREATE TREATMENT
+# @name createTreatment
+POST {{baseUrl}}/treatments
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "batch_id": "{{createBatch.response.body.data.id}}",
+    "treatment_name": "Rice bacterial blight management",
+    "description": "Apply the recommended disease-management treatment to affected rice plants.",
+    "treatment_date": "2026-11-30",
+    "status": "planned",
+    "notes": "Initial treatment record."
+}
+
+### 5. GET ALL TREATMENTS
+GET {{baseUrl}}/treatments
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 6. GET TREATMENTS FILTERED BY BATCH
+GET {{baseUrl}}/treatments?batch_id={{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 7. GET TREATMENT BY ID
+GET {{baseUrl}}/treatments/{{createTreatment.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 8. UPDATE TREATMENT DETAILS
+PATCH {{baseUrl}}/treatments/{{createTreatment.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "status": "in_progress",
+    "notes": "Treatment has been started. Monitoring the affected plants."
+}
+
+### 9. UPDATE TREATMENT STATUS
+PATCH {{baseUrl}}/treatments/{{createTreatment.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "status": "completed"
+}
+
+### 10. DELETE TREATMENT
+DELETE {{baseUrl}}/treatments/{{createTreatment.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 11. VERIFY DELETED TREATMENT
+GET {{baseUrl}}/treatments/{{createTreatment.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}

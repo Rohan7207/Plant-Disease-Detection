@@ -1,8 +1,9 @@
-
+﻿
 import uuid
 
 from sqlalchemy import (
     String,
+    JSON,
     ForeignKey,
     ForeignKeyConstraint,
     UniqueConstraint,
@@ -24,6 +25,12 @@ class Prediction(db.Model):
         UniqueConstraint(
             "public_id",
             name="uq_predictions_public_id"
+        ),
+
+        UniqueConstraint(
+            "user_id",
+            "idempotency_key",
+            name="uq_predictions_user_idempotency"
         ),
 
         # Enforce that the image belongs to the same user.
@@ -148,6 +155,16 @@ class Prediction(db.Model):
     confidence_score: Mapped[object] = mapped_column(
         Numeric(6, 5),
         nullable=False
+    )
+
+    idempotency_key: Mapped[str | None] = mapped_column(
+        String(36),
+        nullable=True
+    )
+
+    result_data: Mapped[dict | None] = mapped_column(
+        JSON,
+        nullable=True
     )
 
     # AI model version

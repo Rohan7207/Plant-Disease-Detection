@@ -1,0 +1,329 @@
+
+@baseUrl = http://127.0.0.1:5000/api
+@fakeBatchId = 11111111-1111-4111-8111-111111111111
+
+
+### 1. LOGIN USER ONE
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "plantcrudtester@example.com",
+    "password": "PlantTest@123"
+}
+
+
+### 2. CREATE VALID TEST BATCH
+# @name createBatch
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Crop Batch Validation Test",
+    "crop_code": "rice",
+    "cultivated_area": 2.5,
+    "area_unit": "acre",
+    "plant_count": 1000
+}
+
+
+### VALIDATION TESTS — CREATE
+
+### 3. Missing name
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "crop_code": "rice",
+    "cultivated_area": 2.5,
+    "area_unit": "acre",
+    "plant_count": 1200
+}
+
+
+### 4. Missing crop_code
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Test Batch",
+    "cultivated_area": 2.5,
+    "area_unit": "acre",
+    "plant_count": 1200
+}
+
+
+### 5. Invalid crop
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Invalid Crop Batch",
+    "crop_code": "unknown_crop",
+    "cultivated_area": 2.5,
+    "area_unit": "acre",
+    "plant_count": 1200
+}
+
+
+### 6. Invalid date
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Invalid Date Batch",
+    "crop_code": "rice",
+    "planted_on": "29-11-2026",
+    "cultivated_area": 2.5,
+    "area_unit": "acre",
+    "plant_count": 1200
+}
+
+
+### 7. Zero cultivated area
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Zero Area Batch",
+    "crop_code": "rice",
+    "cultivated_area": 0,
+    "area_unit": "acre",
+    "plant_count": 1200
+}
+
+
+### 8. Negative cultivated area
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Negative Area Batch",
+    "crop_code": "rice",
+    "cultivated_area": -2,
+    "area_unit": "acre",
+    "plant_count": 1200
+}
+
+
+### 9. Zero plant count
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Zero Plant Count Batch",
+    "crop_code": "rice",
+    "cultivated_area": 2.5,
+    "area_unit": "acre",
+    "plant_count": 0
+}
+
+
+### 10. Decimal plant count
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Decimal Plant Count Batch",
+    "crop_code": "rice",
+    "cultivated_area": 2.5,
+    "area_unit": "acre",
+    "plant_count": 12.5
+}
+
+
+### 11. Unsupported field
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Unsupported Field Batch",
+    "crop_code": "rice",
+    "cultivated_area": 2.5,
+    "area_unit": "acre",
+    "plant_count": 1200,
+    "admin": true
+}
+
+
+### VALIDATION TESTS — UPDATE
+
+### 12. Empty PATCH
+PATCH {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{}
+
+
+### 13. Unsupported PATCH field
+PATCH {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "user_id": 999
+}
+
+
+### 14. Invalid PATCH date
+PATCH {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "planted_on": "invalid-date"
+}
+
+
+### 15. Invalid PATCH area
+PATCH {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "cultivated_area": -5
+}
+
+
+### 16. Invalid PATCH plant count
+PATCH {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "plant_count": 0
+}
+
+
+### 17. Invalid PATCH crop
+PATCH {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "crop_code": "unknown_crop"
+}
+
+
+### 18. Nonexistent batch
+PATCH {{baseUrl}}/crop-batches/{{fakeBatchId}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Should Not Exist"
+}
+
+
+### PAGINATION TESTS
+
+### 19. Page zero
+GET {{baseUrl}}/crop-batches?page=0
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 20. Per page above maximum
+GET {{baseUrl}}/crop-batches?per_page=101
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 21. Invalid pagination string
+GET {{baseUrl}}/crop-batches?page=abc
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### AUTHENTICATION TESTS
+
+### 22. Missing token
+GET {{baseUrl}}/crop-batches
+
+
+### 23. Invalid token
+GET {{baseUrl}}/crop-batches
+Authorization: Bearer invalid.token.value
+
+
+### 24. Invalid batch UUID
+GET {{baseUrl}}/crop-batches/not-a-valid-uuid
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### OWNERSHIP SECURITY TESTS
+
+### 25. Register second user
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+    "full_name": "Crop Batch Tester Two",
+    "email": "cropbatchtester2@example.com",
+    "password": "CropBatchTest@456",
+    "preferred_language": "en"
+}
+
+
+### 26. Login second user
+# @name loginUserTwo
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "cropbatchtester2@example.com",
+    "password": "CropBatchTest@456"
+}
+
+
+### 27. Second user creates their own batch
+# @name secondUserBatch
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{loginUserTwo.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "User Two Rice Batch",
+    "crop_code": "rice",
+    "variety": "Sona Masuri",
+    "planted_on": "2026-11-21",
+    "cultivated_area": 1.5,
+    "area_unit": "acre",
+    "plant_count": 800,
+    "location": "South Field",
+    "notes": "Second user test batch"
+}
+
+
+### 28. First user GET second user's batch
+GET {{baseUrl}}/crop-batches/{{secondUserBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 29. First user PATCH second user's batch
+PATCH {{baseUrl}}/crop-batches/{{secondUserBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Unauthorized Update"
+}
+
+
+### 30. First user DELETE second user's batch
+DELETE {{baseUrl}}/crop-batches/{{secondUserBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 31. Second user GET their own batch
+GET {{baseUrl}}/crop-batches/{{secondUserBatch.response.body.data.id}}
+Authorization: Bearer {{loginUserTwo.response.body.data.tokens.access_token}}

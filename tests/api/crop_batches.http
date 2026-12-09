@@ -1,0 +1,59 @@
+
+@baseUrl = http://127.0.0.1:5000/api
+
+### LOGIN
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "plantcrudtester@example.com",
+    "password": "PlantTest@123"
+}
+
+### 1. Create a crop batch
+# @name createBatch
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Rice Batch 1",
+    "crop_code": "rice",
+    "variety": "Basmati",
+    "planted_on": "2026-11-20",
+    "cultivated_area": 2.5,
+    "area_unit": "acre",
+    "plant_count": 1200,
+    "location": "North Field",
+    "notes": "Winter rice cultivation"
+}
+
+### 2. Get all crop batches
+GET {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 3. Get crop batch by ID
+GET {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 4. Update crop batch
+PATCH {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Rice Batch 1 - Updated",
+    "variety": "Improved Basmati",
+    "cultivated_area": 3.0,
+    "plant_count": 1500,
+    "notes": "Updated cultivation details"
+}
+
+### 5. Delete crop batch
+DELETE {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 6. Verify deleted batch is unavailable
+GET {{baseUrl}}/crop-batches/{{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
