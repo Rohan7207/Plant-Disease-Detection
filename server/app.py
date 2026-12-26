@@ -16,6 +16,7 @@ from server.routes.prediction_routes import prediction_bp
 from server.routes.disease_routes import disease_bp
 from server.routes.treatment_routes import treatment_bp
 from server.routes.image_routes import image_bp
+from server.routes.dashboard_routes import dashboard_bp
 
 
 def create_app(config_class=Config):
@@ -58,6 +59,7 @@ def create_app(config_class=Config):
     app.register_blueprint(observation_bp, url_prefix="/api")
     app.register_blueprint(treatment_bp, url_prefix="/api")
     app.register_blueprint(image_bp, url_prefix="/api")
+    app.register_blueprint(dashboard_bp, url_prefix="/api")
     
     # Register global error handlers
     register_error_handlers(app)

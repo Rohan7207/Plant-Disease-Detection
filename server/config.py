@@ -65,6 +65,14 @@ class Config:
     MAX_CONTENT_LENGTH = int(
         os.getenv("MAX_CONTENT_LENGTH", 10 * 1024 * 1024)
     )
+    
+    # Redis configuration
+    REDIS_URL = os.getenv(
+        "REDIS_URL",
+        "redis://localhost:6379/0"
+    )
+
+    DASHBOARD_CACHE_TTL = 60
 
     # Application configuration
     DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"

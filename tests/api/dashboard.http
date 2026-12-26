@@ -1,0 +1,134 @@
+@baseUrl = http://127.0.0.1:5000/api
+
+### 1. LOGIN
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "plantcrudtester@example.com",
+    "password": "PlantTest@123"
+}
+
+
+### 2. REGISTER SECOND TEST USER
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+    "full_name": "Dashboard Isolation Tester",
+    "email": "dashboardtester@example.com",
+    "password": "DashboardTest@456"
+}
+
+
+### 3. LOGIN AS SECOND USER
+# @name loginSecond
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "dashboardtester@example.com",
+    "password": "DashboardTest@456"
+}
+
+
+### 4. GET DASHBOARD - DEFAULT PERIOD (30d)
+# @name dashboardDefault
+GET {{baseUrl}}/dashboard
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 5. GET DASHBOARD - LAST 7 DAYS
+# @name dashboard7d
+GET {{baseUrl}}/dashboard?period=7d
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 6. GET DASHBOARD - LAST 30 DAYS
+# @name dashboard30d
+GET {{baseUrl}}/dashboard?period=30d
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 7. GET DASHBOARD - ALL TIME
+# @name dashboardAll
+GET {{baseUrl}}/dashboard?period=all
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 8. VERIFY DASHBOARD SUMMARY
+GET {{baseUrl}}/dashboard?period=30d
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 9. VERIFY HEALTH DISTRIBUTION
+GET {{baseUrl}}/dashboard?period=30d
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 10. VERIFY SCAN TRENDS
+GET {{baseUrl}}/dashboard?period=30d
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 11. VERIFY CROP STATISTICS
+GET {{baseUrl}}/dashboard?period=30d
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 12. VERIFY DISEASE STATISTICS
+GET {{baseUrl}}/dashboard?period=30d
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 13. VERIFY RECENT PREDICTIONS
+GET {{baseUrl}}/dashboard?period=30d
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 14. INVALID PERIOD
+GET {{baseUrl}}/dashboard?period=invalid
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 15. EMPTY PERIOD
+GET {{baseUrl}}/dashboard?period=
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### 16. UNSUPPORTED QUERY PARAMETER
+GET {{baseUrl}}/dashboard?period=30d&unknown=value
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+
+### 17. UNAUTHORIZED DASHBOARD REQUEST
+GET {{baseUrl}}/dashboard
+
+
+### 18. DASHBOARD USER ISOLATION TEST
+# Login as the second user.
+# Their dashboard should contain only their own data.
+GET {{baseUrl}}/dashboard?period=all
+Authorization: Bearer {{loginSecond.response.body.data.tokens.access_token}}
+
+
+### 19. SECOND USER - LAST 7 DAYS
+GET {{baseUrl}}/dashboard?period=7d
+Authorization: Bearer {{loginSecond.response.body.data.tokens.access_token}}
+
+
+### 20. SECOND USER - LAST 30 DAYS
+GET {{baseUrl}}/dashboard?period=30d
+Authorization: Bearer {{loginSecond.response.body.data.tokens.access_token}}
+
+
+### 21. VERIFY SECOND USER DOES NOT SEE FIRST USER'S DATA
+GET {{baseUrl}}/dashboard?period=all
+Authorization: Bearer {{loginSecond.response.body.data.tokens.access_token}}
+
+
+### 22. VERIFY FIRST USER DATA REMAINS INDEPENDENT
+GET {{baseUrl}}/dashboard?period=all
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
