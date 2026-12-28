@@ -1,0 +1,461 @@
+# Plant Disease Detection – Frontend Demo Requirements
+
+## 1. Project Overview
+
+Build a professional, modern, fully interactive demo of an AI-powered Plant Disease Detection mobile application.
+
+**Project name:** Plant Disease Detection
+
+**Frontend:** Expo + React Native + TypeScript  
+**Platform:** Android (primary)  
+**Languages:** English, Kannada, Hindi
+
+### IMPORTANT PROJECT RULES
+
+1. Work ONLY inside the `client/` folder.
+2. Do NOT open, access, modify, or depend on the `server/` folder.
+3. Do NOT make backend API requests.
+4. Do NOT require Flask, MySQL, or an internet connection for demo functionality.
+5. Use local mock data stored in the frontend.
+6. Clearly label all simulated AI predictions as DEMO RESULTS.
+7. Do not present simulated predictions as actual AI diagnoses.
+8. Preserve the existing Expo SDK and installed dependencies wherever possible.
+
+---
+
+## 2. Design Inspiration
+
+I want a professional mobile application with visual quality inspired by the BigBasket mobile app.
+
+Do not copy its branding or shopping features.
+
+Create a premium plant-care and agricultural technology experience.
+
+### Design style
+
+- Modern green and white color palette.
+- Professional typography.
+- Attractive banners.
+- Beautiful rounded cards.
+- Consistent spacing and alignment.
+- Subtle shadows.
+- Modern icons.
+- High-quality plant illustrations and images.
+- Smooth navigation and transitions.
+- Professional loading animations.
+- Responsive Android layout.
+- Consistent design across every screen.
+
+The application should look like a real commercial mobile application, not a basic college project.
+
+---
+
+## 3. Home Dashboard
+
+Create an attractive home dashboard.
+
+### Header
+- App logo and name.
+- Welcome message.
+- User profile avatar.
+- Notification icon (demo interaction).
+
+### Hero Banner
+Display:
+
+"Keep Your Plants Healthy"
+
+Subtitle:
+
+"Discover plant health insights with AI-powered leaf scanning."
+
+Include a prominent green "Scan a Leaf" button.
+
+### Garden Overview
+
+Display attractive summary cards using clearly labelled sample data:
+
+- My Plants
+- Total Demo Scans
+- Healthy Plants
+- Observations
+
+All sample statistics must be labelled as demo information.
+
+### Quick Actions
+
+Create interactive cards for:
+
+- Scan a Leaf
+- My Plants
+- Crop Batches
+- Scan History
+
+### My Garden
+
+Display attractive plant cards with:
+- Plant image.
+- Plant name.
+- Crop type.
+- Planting date.
+- Demo status.
+
+### Recent Observations
+
+Show a list of sample observations:
+- Leaf image.
+- Plant name.
+- Sample predicted disease.
+- Demo confidence.
+- Date.
+
+### Explore Crops
+
+Display visually attractive sample crop cards:
+- Tomato
+- Potato
+- Rice
+- Mango
+- Pepper
+- Other common crops.
+
+Clearly indicate that this is sample catalog content, not live backend data.
+
+---
+
+## 4. Leaf Scanner Screen
+
+Create a professional leaf scanner interface.
+
+### Features
+
+- Open device camera.
+- Select an image from gallery.
+- Preview selected image.
+- Retake image.
+- Remove image.
+- Replace image.
+- Scan Leaf button.
+
+### Capture Guidance
+
+Display:
+- Capture one clear leaf.
+- Use sufficient natural lighting.
+- Keep the leaf in focus.
+- Avoid blurry images.
+- Avoid excessive background.
+
+### Scanner Experience
+
+When the user taps Scan Leaf:
+
+1. Validate image selection.
+2. Show a scanning animation.
+3. Display a short simulated processing experience.
+4. Navigate to the prediction result screen.
+5. Clearly display a DEMO RESULT label.
+
+IMPORTANT: Do not send images to any backend. Do not claim the image was analyzed by a real AI model.
+
+---
+
+## 5. Prediction Result Screen
+
+Create a visually impressive result page.
+
+Show sample information:
+
+- Leaf image.
+- Crop name.
+- Sample disease name.
+- Demo confidence percentage.
+- Sample symptoms.
+- Affected leaf parts.
+- Sample prevention and management suggestions.
+
+Include:
+- Attractive result card.
+- Confidence progress indicator.
+- Information cards.
+- Back to Home button.
+- Scan Another Leaf button.
+
+Display a clear disclaimer:
+
+"DEMO RESULT: This is simulated sample information for demonstration purposes. It is not an actual AI diagnosis."
+
+Never claim that the selected image was analyzed by a real model.
+
+---
+
+## 6. My Plants Screen
+
+Create a professional plant collection interface.
+
+Features:
+- Plant cards with images.
+- Plant names.
+- Crop type.
+- Planting date.
+- Sample status.
+- Plant detail screen.
+- Search plants.
+- Category filtering.
+- Add Plant demo interaction.
+
+Allow adding and removing plants locally during the demo.
+
+Do not use a backend or database.
+
+---
+
+## 7. Crop Batches Screen
+
+Create an attractive crop batch management interface.
+
+Display:
+- Batch name.
+- Crop name.
+- Plant count.
+- Planting date.
+- Sample location.
+- Demo status.
+
+Features:
+- Batch details.
+- Add batch.
+- Edit batch.
+- Delete batch with confirmation.
+
+Store changes in local demo state only.
+
+---
+
+## 8. Scan History Screen
+
+Create a professional history interface.
+
+Features:
+- Chronological sample observations.
+- Leaf thumbnails.
+- Crop names.
+- Sample prediction names.
+- Demo confidence.
+- Dates.
+- Observation details.
+
+Include:
+- Search.
+- Filtering.
+- Empty state.
+- Attractive cards.
+
+Do not claim this information comes from the backend.
+
+---
+
+## 9. Profile and Settings
+
+Create a professional profile screen.
+
+Include:
+- Profile avatar.
+- Demo username.
+- Email placeholder.
+- Application information.
+- Language selection.
+- Theme settings if practical.
+- Logout demo action.
+
+### Supported languages
+
+- English
+- Kannada
+- Hindi
+
+Translate common interface text, navigation labels, buttons, and settings.
+
+Do not add Marathi.
+
+---
+
+## 10. Bottom Navigation
+
+Create a modern bottom tab navigation with icons and labels:
+
+1. Home
+2. Plants
+3. Scan
+4. History
+5. Profile
+
+The Scan button should be visually prominent.
+
+All navigation items must work.
+
+Use the existing navigation system. Do not introduce a second navigation library.
+
+---
+
+## 11. Local Demo Data
+
+Create reusable mock data files inside `client/`.
+
+Example data:
+- Sample plants.
+- Sample crop batches.
+- Sample observations.
+- Sample prediction results.
+- Sample crop catalog.
+
+Use TypeScript interfaces for all mock data.
+
+Keep UI components separate from mock data.
+
+Use local state for demo interactions.
+
+If practical, persist demo changes locally using an existing suitable storage dependency.
+
+Never make fake API calls.
+
+---
+
+## 12. Technical Requirements
+
+- Expo + React Native + TypeScript.
+- Preserve existing Expo SDK.
+- Use existing dependencies wherever possible.
+- TypeScript strict mode.
+- Reusable components.
+- Proper interfaces and types.
+- Consistent naming.
+- Functional buttons.
+- Proper loading and empty states.
+- Error handling.
+- Safe-area support.
+- Android back navigation.
+- Good performance.
+
+### Styling Requirements
+
+IMPORTANT:
+
+Use React Native `StyleSheet.create()` inside the same `.tsx` files.
+
+Do NOT create:
+- CSS files.
+- SCSS files.
+- SASS files.
+- Separate stylesheet files for screens.
+
+Use reusable theme constants for colors, spacing, typography, and border radius when useful.
+
+Do not use web HTML or web CSS.
+
+---
+
+## 13. Suggested Frontend Structure
+
+Preserve the existing project architecture where possible.
+
+Suggested organization:
+
+client/
+- App.tsx
+- src/
+  - components/
+  - screens/
+  - data/
+  - navigation/
+  - theme/
+  - types/
+  - utils/
+  - i18n/
+- assets/
+  - images/
+  - icons/
+
+Do not reorganize the entire project unnecessarily.
+
+---
+
+## 14. Implementation Plan
+
+Work incrementally.
+
+### Phase 1
+Inspect the current frontend and prepare a redesign plan.
+
+### Phase 2
+Create the design system:
+- Colors.
+- Typography.
+- Spacing.
+- Reusable buttons.
+- Cards.
+- Icons.
+- Headers.
+
+### Phase 3
+Implement the professional Home Dashboard.
+
+### Phase 4
+Implement My Plants and Crop Batches.
+
+### Phase 5
+Improve Leaf Scanner and simulated Prediction Result.
+
+### Phase 6
+Implement History and Profile.
+
+### Phase 7
+Add localization for English, Kannada, and Hindi.
+
+### Phase 8
+Test all navigation and demo interactions.
+
+### Phase 9
+Run TypeScript and ESLint validation.
+
+---
+
+## 15. Final Quality Requirements
+
+Before completing the project, verify:
+
+- Dashboard looks professional and attractive.
+- All five bottom navigation tabs work.
+- Scanner can select an image from the gallery.
+- Camera functionality works where supported.
+- Retake and remove work.
+- Simulated scanning flow works.
+- Prediction result is clearly labelled DEMO.
+- Plants can be added and removed locally.
+- Crop batches can be managed locally.
+- History displays sample observations.
+- Language selection works.
+- No backend connection is required.
+- No server files were modified.
+- No fake AI diagnosis is presented as real.
+- TypeScript validation passes.
+- ESLint validation passes.
+- Existing Expo setup remains functional.
+
+---
+
+## 16. First Action Required
+
+Before changing any files:
+
+1. Inspect the existing `client/` structure.
+2. Understand the existing App.tsx and navigation.
+3. Check installed dependencies.
+4. Identify reusable existing components.
+5. Prepare a detailed implementation plan.
+6. List the files that need modification or creation.
+7. Explain how the frontend-only demo will work without the backend.
+
+WAIT FOR MY APPROVAL BEFORE EDITING ANY FILES.
+
+My main goal is to create a beautiful, professional, fully interactive mobile demo that I can confidently show to my college teacher, even when the backend is not ready.
