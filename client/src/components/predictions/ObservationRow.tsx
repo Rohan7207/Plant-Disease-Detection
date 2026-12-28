@@ -1,6 +1,6 @@
 import { Image, Pressable, Text, View } from 'react-native';
 import type { Observation } from '../../types/demo';
-import type { AppStyles } from '../../navigation/AppNavigator';
+import type { AppStyles } from '../../theme/appStyles';
 
 interface ObservationRowProps {
   observation: Observation;

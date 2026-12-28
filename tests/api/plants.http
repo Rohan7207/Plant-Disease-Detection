@@ -1,0 +1,240 @@
+
+@baseUrl = http://127.0.0.1:5000/api
+
+### 1. LOGIN USER ONE
+# @name loginUserOne
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "plantcrudtester@example.com",
+    "password": "PlantTest@123"
+}
+
+### 2. CREATE PLANT
+# @name createPlant
+POST {{baseUrl}}/plants
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Rice Field 1",
+    "crop_code": "rice",
+    "variety": "Basmati",
+    "planted_on": "2026-11-20",
+    "location": "North Field",
+    "notes": "Winter cultivation"
+}
+
+### 3. LIST ALL PLANTS
+GET {{baseUrl}}/plants
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Accept: application/json
+
+### 4. GET PLANT BY ID
+GET {{baseUrl}}/plants/{{createPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 5. UPDATE PLANT
+PATCH {{baseUrl}}/plants/{{createPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Rice Field 1 - Updated",
+    "variety": "Improved Basmati",
+    "notes": "Updated notes after field inspection"
+}
+
+### 6. DELETE PLANT
+DELETE {{baseUrl}}/plants/{{createPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 7. VERIFY DELETED PLANT IS HIDDEN
+GET {{baseUrl}}/plants
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 8. VERIFY DELETED PLANT CANNOT BE RETRIEVED
+GET {{baseUrl}}/plants/{{createPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 9. CREATE PLANT - MISSING NAME
+POST {{baseUrl}}/plants
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "crop_code": "rice",
+    "variety": "Basmati",
+    "location": "North Field"
+}
+
+### 10. CREATE PLANT - INVALID CROP
+POST {{baseUrl}}/plants
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Unknown Crop Field",
+    "crop_code": "unknown_crop",
+    "variety": "Test Variety",
+    "location": "North Field"
+}
+
+### 11. CREATE PLANT - INVALID DATE
+POST {{baseUrl}}/plants
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Test Plant",
+    "crop_code": "rice",
+    "planted_on": "29-11-2026",
+    "location": "North Field"
+}
+
+### 12. CREATE PLANT - UNSUPPORTED FIELD
+POST {{baseUrl}}/plants
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Test Plant",
+    "crop_code": "rice",
+    "admin": true
+}
+
+### 13. GET PLANTS - NO TOKEN
+GET {{baseUrl}}/plants
+
+### 14. GET PLANTS - INVALID TOKEN
+GET {{baseUrl}}/plants
+Authorization: Bearer invalid.access.token
+
+### 15. GET PLANT - INVALID UUID
+GET {{baseUrl}}/plants/not-a-valid-uuid
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 16. INVALID PAGE
+GET {{baseUrl}}/plants?page=0
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 17. EXCESSIVE PAGE SIZE
+GET {{baseUrl}}/plants?per_page=101
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 18. INVALID PAGINATION VALUE
+GET {{baseUrl}}/plants?page=abc
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 19. CREATE VALIDATION TEST PLANT
+# @name createValidationPlant
+POST {{baseUrl}}/plants
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Validation Test Plant",
+    "crop_code": "rice",
+    "variety": "Basmati",
+    "location": "Test Field"
+}
+
+### 20. PATCH EMPTY BODY
+PATCH {{baseUrl}}/plants/{{createValidationPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{}
+
+### 21. PATCH UNSUPPORTED FIELD
+PATCH {{baseUrl}}/plants/{{createValidationPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "user_id": 999
+}
+
+### 22. PATCH INVALID DATE
+PATCH {{baseUrl}}/plants/{{createValidationPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "planted_on": "invalid-date"
+}
+
+### 23. PATCH INVALID CROP
+PATCH {{baseUrl}}/plants/{{createValidationPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "crop_code": "unknown_crop"
+}
+
+### 24. PATCH NONEXISTENT PLANT
+PATCH {{baseUrl}}/plants/00000000-0000-4000-8000-000000000001
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Updated Plant"
+}
+
+### 25. REGISTER SECOND USER
+# If already registered, EMAIL_ALREADY_EXISTS is expected. Continue to login.
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+    "full_name": "Plant CRUD Tester Two",
+    "email": "plantcrudtester2@example.com",
+    "password": "PlantTest@456",
+    "preferred_language": "en"
+}
+
+### 26. LOGIN SECOND USER
+# @name loginUserTwo
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "plantcrudtester2@example.com",
+    "password": "PlantTest@456"
+}
+
+### 27. SECOND USER CREATES PLANT
+# @name secondUserPlant
+POST {{baseUrl}}/plants
+Authorization: Bearer {{loginUserTwo.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "User Two Rice Field",
+    "crop_code": "rice",
+    "variety": "Sona Masuri",
+    "location": "South Field"
+}
+
+### 28. CROSS-USER GET
+GET {{baseUrl}}/plants/{{secondUserPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 29. CROSS-USER PATCH
+PATCH {{baseUrl}}/plants/{{secondUserPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Unauthorized Modification"
+}
+
+### 30. CROSS-USER DELETE
+DELETE {{baseUrl}}/plants/{{secondUserPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserOne.response.body.data.tokens.access_token}}
+
+### 31. SECOND USER VERIFIES OWN PLANT
+GET {{baseUrl}}/plants/{{secondUserPlant.response.body.data.id}}
+Authorization: Bearer {{loginUserTwo.response.body.data.tokens.access_token}}

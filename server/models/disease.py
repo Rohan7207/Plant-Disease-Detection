@@ -11,7 +11,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from server.extensions import db
 
-
 class Disease(db.Model):
     __tablename__ = "diseases"
 
@@ -65,6 +64,13 @@ class Disease(db.Model):
         nullable=False,
         default=True,
         server_default=text("1")
+    )
+    
+    is_healthy: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("0")
     )
 
     # Creation timestamp

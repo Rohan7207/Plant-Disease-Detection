@@ -1,7 +1,7 @@
 import { ActivityIndicator, KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import type { AuthFormValues, AuthScreen as AuthScreenMode } from '../../context/AuthContext';
-import type { AppStyles } from '../../navigation/AppNavigator';
+import type { AppStyles } from '../../theme/appStyles';
 import type { LanguageCode } from '../../types/demo';
 import type { languageOptions } from '../../i18n/translations';
 import type { AuthFormScreenProps } from './AuthFormScreen';

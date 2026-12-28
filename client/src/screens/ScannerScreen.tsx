@@ -1,7 +1,7 @@
 import type { ImagePickerAsset } from 'expo-image-picker';
 import type { ReactNode } from 'react';
 import { Image, Text, View } from 'react-native';
-import type { AppStyles } from '../navigation/AppNavigator';
+import type { AppStyles } from '../theme/appStyles';
 import AppButton from '../components/common/AppButton';
 
 interface ScannerScreenProps {

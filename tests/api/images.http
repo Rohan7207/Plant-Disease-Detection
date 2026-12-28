@@ -1,0 +1,46 @@
+
+@baseUrl = http://127.0.0.1:5000/api
+
+### 1. LOGIN
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "plantcrudtester@example.com",
+    "password": "PlantTest@123"
+}
+
+
+### 2. UPLOAD IMAGE
+# @name uploadImage
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=ImageBoundary
+
+--ImageBoundary
+Content-Disposition: form-data; name="image"; filename="apple_leaf.jpg"
+Content-Type: image/jpeg
+
+< C:\Users\Rohan\OneDrive\Desktop\Plant_Disease_Detection\datasets\raw\PlantSeg\plantseg\images\test\apple_rust_google_0007.jpg
+--ImageBoundary--
+
+
+### 3. UPLOAD IMAGE WITHOUT AUTHENTICATION
+POST {{baseUrl}}/images/upload
+Content-Type: multipart/form-data; boundary=ImageBoundary
+
+--ImageBoundary
+Content-Disposition: form-data; name="image"; filename="apple_leaf.jpg"
+Content-Type: image/jpeg
+
+< C:\Users\Rohan\OneDrive\Desktop\Plant_Disease_Detection\datasets\raw\PlantSeg\plantseg\images\test\apple_rust_google_0007.jpg
+--ImageBoundary--
+
+
+### 4. UPLOAD WITHOUT IMAGE
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=ImageBoundary
+
+--ImageBoundary--

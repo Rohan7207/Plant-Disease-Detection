@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import type { AppStyles } from '../../navigation/AppNavigator';
+import type { AppStyles } from '../../theme/appStyles';
 import type { LanguageCode } from '../../types/demo';
 import type { languageOptions } from '../../i18n/translations';
 

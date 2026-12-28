@@ -24,6 +24,7 @@ export function useDashboard() {
   const [historySearch, setHistorySearch] = useState('');
   const [historyFilter, setHistoryFilter] = useState<'All' | Observation['status']>('All');
   const [formKind, setFormKind] = useState<DemoFormKind | null>(null);
+  const [editingPlantId, setEditingPlantId] = useState<string | null>(null);
   const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
   const [formValues, setFormValues] = useState({
     name: '',
@@ -94,13 +95,20 @@ export function useDashboard() {
     remindersEnabled,
   }) : null;
 
-  const openDemoForm = (kind: DemoFormKind, batch?: Batch) => {
+  type OpenDemoForm = {
+    (kind: 'plant', plant?: Plant): void;
+    (kind: 'batch', batch?: Batch): void;
+  };
+  const openDemoForm: OpenDemoForm = (kind, item?) => {
+    const plant = kind === 'plant' && item && 'cropType' in item ? item : undefined;
+    const batch = kind === 'batch' && item && 'plantCount' in item ? item : undefined;
+    setEditingPlantId(plant?.id ?? null);
     setEditingBatchId(batch?.id ?? null);
     setFormValues({
-      name: batch?.name ?? '',
-      crop: batch?.crop ?? '',
-      location: batch?.location ?? '',
-      planted: batch?.planted ?? '',
+      name: plant?.name ?? batch?.name ?? '',
+      crop: plant?.cropType ?? batch?.crop ?? '',
+      location: plant?.location ?? batch?.location ?? '',
+      planted: plant?.planted ?? batch?.planted ?? '',
       plantCount: batch ? String(batch.plantCount) : '',
       area: batch?.area ?? '',
     });
@@ -109,6 +117,7 @@ export function useDashboard() {
 
   const closeDemoForm = useCallback(() => {
     setFormKind(null);
+    setEditingPlantId(null);
     setEditingBatchId(null);
   }, []);
 
@@ -122,6 +131,7 @@ export function useDashboard() {
     }
 
     if (formKind === 'plant') {
+      const existing = plants.find((plant) => plant.id === editingPlantId);
       const cropItem = cropCatalog.find((item) => item.name.toLocaleLowerCase() === crop.toLocaleLowerCase());
       const normalizedCrop = crop.toLocaleLowerCase();
       const category: PlantCategory = normalizedCrop === 'basil' || normalizedCrop === 'herb'
@@ -132,19 +142,23 @@ export function useDashboard() {
             ? 'Houseplant'
             : 'Vegetable';
       const item: Plant = {
-        id: `p${Date.now()}`,
+        id: existing?.id ?? `p${Date.now()}`,
         name,
         cropType: crop,
-        variety: crop,
+        variety: existing
+          ? existing.cropType === crop ? existing.variety : crop
+          : crop,
         category,
         location: formValues.location.trim() || 'Home garden',
         planted: formValues.planted.trim() || 'Today',
         emoji: cropItem?.emoji ?? '🌱',
         color: cropItem?.color ?? '#EAF3E7',
-        status: 'Growing well',
-        water: 'Water when the top soil feels dry',
+        status: existing?.status ?? 'Growing well',
+        water: existing?.water ?? 'Water when the top soil feels dry',
       };
-      setPlants((current) => [item, ...current]);
+      setPlants((current) => existing
+        ? current.map((plant) => plant.id === existing.id ? item : plant)
+        : [item, ...current]);
       closeDemoForm();
       return { kind: 'plant', item };
     }
@@ -183,6 +197,34 @@ export function useDashboard() {
     setBatches((current) => current.filter((batch) => batch.id !== batchId));
   };
 
+  const confirmRemovePlant = (plant: Plant, onRemoved: () => void) => {
+    Alert.alert('Remove plant?', 'This removes the plant from this local demo only.', [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('delete'),
+        style: 'destructive',
+        onPress: () => {
+          removePlant(plant.id);
+          onRemoved();
+        },
+      },
+    ]);
+  };
+
+  const confirmRemoveBatch = (batch: Batch, onRemoved: () => void) => {
+    Alert.alert('Delete batch?', 'This removes the batch from this local demo only.', [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('delete'),
+        style: 'destructive',
+        onPress: () => {
+          removeBatch(batch.id);
+          onRemoved();
+        },
+      },
+    ]);
+  };
+
   return {
     plants,
     setPlants,
@@ -207,6 +249,7 @@ export function useDashboard() {
     clear,
     snapshot,
     formKind,
+    editingPlantId,
     editingBatchId,
     formValues,
     setFormValues,
@@ -215,5 +258,7 @@ export function useDashboard() {
     saveDemoForm,
     removePlant,
     removeBatch,
+    confirmRemovePlant,
+    confirmRemoveBatch,
   };
 }

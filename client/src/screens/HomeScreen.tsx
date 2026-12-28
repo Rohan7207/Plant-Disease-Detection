@@ -4,7 +4,7 @@ import AppButton from '../components/common/AppButton';
 import RecentPredictions from '../components/dashboard/RecentPredictions';
 import SummaryCard from '../components/dashboard/SummaryCard';
 import type { CropCatalogItem, Observation, Plant, Screen } from '../types/demo';
-import type { AppStyles } from '../navigation/AppNavigator';
+import type { AppStyles } from '../theme/appStyles';
 
 interface HomeScreenProps {
   styles: AppStyles;

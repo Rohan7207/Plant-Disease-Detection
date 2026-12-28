@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Image, Text, View } from 'react-native';
 import type { Observation } from '../types/demo';
-import type { AppStyles } from '../navigation/AppNavigator';
+import type { AppStyles } from '../theme/appStyles';
 
 interface PredictionDetailScreenProps {
   styles: AppStyles;

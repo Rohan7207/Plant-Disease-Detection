@@ -1,7 +1,7 @@
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { Image, Pressable, Text, View } from 'react-native';
 import type { DemoPrediction, Screen } from '../types/demo';
-import type { AppStyles } from '../navigation/AppNavigator';
+import type { AppStyles } from '../theme/appStyles';
 
 interface PredictionResultScreenProps {
   styles: AppStyles;

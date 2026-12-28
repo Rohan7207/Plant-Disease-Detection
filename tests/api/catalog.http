@@ -1,0 +1,254 @@
+
+@baseUrl = http://127.0.0.1:5000/api
+
+############################################################
+# A. CROP CATALOG
+############################################################
+
+### 1. GET ALL ACTIVE CROPS
+# @name allCrops
+GET {{baseUrl}}/crops
+
+
+### 2. GET APPLE DETAILS
+# @name appleDetails
+GET {{baseUrl}}/crops/apple
+
+
+### 3. GET RICE DETAILS
+# @name riceDetails
+GET {{baseUrl}}/crops/rice
+
+
+### 4. GET APPLE DISEASE CLASSES
+# @name appleDiseases
+GET {{baseUrl}}/crops/apple/diseases
+
+
+### 5. GET RICE DISEASE CLASSES
+# @name riceDiseases
+GET {{baseUrl}}/crops/rice/diseases
+
+
+############################################################
+# B. APPLE DISEASE INFORMATION
+############################################################
+
+### 6. APPLE BLACK ROT - ENGLISH
+GET {{baseUrl}}/diseases/apple/apple_black_rot?language=en
+
+
+### 7. APPLE BLACK ROT - KANNADA
+GET {{baseUrl}}/diseases/apple/apple_black_rot?language=kn
+
+
+### 8. APPLE BLACK ROT - HINDI
+GET {{baseUrl}}/diseases/apple/apple_black_rot?language=hi
+
+
+### 9. APPLE MOSAIC VIRUS - ENGLISH
+GET {{baseUrl}}/diseases/apple/apple_mosaic_virus?language=en
+
+
+### 10. APPLE MOSAIC VIRUS - KANNADA
+GET {{baseUrl}}/diseases/apple/apple_mosaic_virus?language=kn
+
+
+### 11. APPLE MOSAIC VIRUS - HINDI
+GET {{baseUrl}}/diseases/apple/apple_mosaic_virus?language=hi
+
+
+### 12. APPLE RUST - ENGLISH
+GET {{baseUrl}}/diseases/apple/apple_rust?language=en
+
+
+### 13. APPLE RUST - KANNADA
+GET {{baseUrl}}/diseases/apple/apple_rust?language=kn
+
+
+### 14. APPLE RUST - HINDI
+GET {{baseUrl}}/diseases/apple/apple_rust?language=hi
+
+
+### 15. APPLE SCAB - ENGLISH
+GET {{baseUrl}}/diseases/apple/apple_scab?language=en
+
+
+### 16. APPLE SCAB - KANNADA
+GET {{baseUrl}}/diseases/apple/apple_scab?language=kn
+
+
+### 17. APPLE SCAB - HINDI
+GET {{baseUrl}}/diseases/apple/apple_scab?language=hi
+
+
+############################################################
+# C. RICE DISEASE INFORMATION
+############################################################
+
+### 18. BACTERIAL BLIGHT - ENGLISH
+GET {{baseUrl}}/diseases/rice/bacterialblight?language=en
+
+
+### 19. BACTERIAL BLIGHT - KANNADA
+GET {{baseUrl}}/diseases/rice/bacterialblight?language=kn
+
+
+### 20. BACTERIAL BLIGHT - HINDI
+GET {{baseUrl}}/diseases/rice/bacterialblight?language=hi
+
+
+### 21. RICE BLAST - ENGLISH
+GET {{baseUrl}}/diseases/rice/blast?language=en
+
+
+### 22. RICE BLAST - KANNADA
+GET {{baseUrl}}/diseases/rice/blast?language=kn
+
+
+### 23. RICE BLAST - HINDI
+GET {{baseUrl}}/diseases/rice/blast?language=hi
+
+
+### 24. BROWN SPOT - ENGLISH
+GET {{baseUrl}}/diseases/rice/brownspot?language=en
+
+
+### 25. BROWN SPOT - KANNADA
+GET {{baseUrl}}/diseases/rice/brownspot?language=kn
+
+
+### 26. BROWN SPOT - HINDI
+GET {{baseUrl}}/diseases/rice/brownspot?language=hi
+
+
+### 27. RICE BLAST CLASS - ENGLISH
+GET {{baseUrl}}/diseases/rice/rice_blast?language=en
+
+
+### 28. RICE BLAST CLASS - KANNADA
+GET {{baseUrl}}/diseases/rice/rice_blast?language=kn
+
+
+### 29. RICE BLAST CLASS - HINDI
+GET {{baseUrl}}/diseases/rice/rice_blast?language=hi
+
+
+### 30. SHEATH BLIGHT - ENGLISH
+GET {{baseUrl}}/diseases/rice/rice_sheath_blight?language=en
+
+
+### 31. SHEATH BLIGHT - KANNADA
+GET {{baseUrl}}/diseases/rice/rice_sheath_blight?language=kn
+
+
+### 32. SHEATH BLIGHT - HINDI
+GET {{baseUrl}}/diseases/rice/rice_sheath_blight?language=hi
+
+
+### 33. TUNGRO - ENGLISH
+GET {{baseUrl}}/diseases/rice/tungro?language=en
+
+
+### 34. TUNGRO - KANNADA
+GET {{baseUrl}}/diseases/rice/tungro?language=kn
+
+
+### 35. TUNGRO - HINDI
+GET {{baseUrl}}/diseases/rice/tungro?language=hi
+
+
+############################################################
+# D. INPUT NORMALIZATION
+############################################################
+
+### 36. CASE-INSENSITIVE APPLE CROP, DISEASE AND LANGUAGE
+GET {{baseUrl}}/diseases/APPLE/APPLE_BLACK_ROT?language=EN
+
+
+### 37. CASE-INSENSITIVE RICE CROP, DISEASE AND LANGUAGE
+GET {{baseUrl}}/diseases/RICE/BLAST?language=EN
+
+
+### 38. CROP CODE WITH WHITESPACE
+GET {{baseUrl}}/diseases/%20apple%20/apple_black_rot?language=en
+
+
+############################################################
+# E. DEFAULT LANGUAGE
+############################################################
+
+### 39. APPLE DEFAULT LANGUAGE (ENGLISH)
+GET {{baseUrl}}/diseases/apple/apple_black_rot
+
+
+### 40. RICE DEFAULT LANGUAGE (ENGLISH)
+GET {{baseUrl}}/diseases/rice/blast
+
+
+############################################################
+# F. INVALID INPUTS AND ERROR HANDLING
+############################################################
+
+### 41. NONEXISTENT CROP DETAILS
+GET {{baseUrl}}/crops/nonexistent_crop
+
+
+### 42. DISEASE LIST FOR NONEXISTENT CROP
+GET {{baseUrl}}/crops/nonexistent_crop/diseases
+
+
+### 43. DISEASE INFORMATION FOR NONEXISTENT CROP
+GET {{baseUrl}}/diseases/nonexistent_crop/some_disease?language=en
+
+
+### 44. NONEXISTENT DISEASE FOR APPLE
+GET {{baseUrl}}/diseases/apple/nonexistent_disease?language=en
+
+
+### 45. NONEXISTENT DISEASE FOR RICE
+GET {{baseUrl}}/diseases/rice/nonexistent_disease?language=en
+
+
+### 46. INVALID LANGUAGE
+GET {{baseUrl}}/diseases/apple/apple_scab?language=mr
+
+
+### 47. EMPTY LANGUAGE VALUE
+GET {{baseUrl}}/diseases/apple/apple_scab?language=
+
+
+### 48. INVALID CROP CODE
+GET {{baseUrl}}/crops/invalid123
+
+
+### 49. INVALID DISEASE CLASS FOR APPLE
+GET {{baseUrl}}/diseases/apple/invalid123?language=en
+
+
+### 50. INVALID DISEASE CLASS FOR RICE
+GET {{baseUrl}}/diseases/rice/invalid123?language=en
+
+### Banana catalog
+GET http://127.0.0.1:5000/api/crops/banana
+
+### Banana disease classes
+GET http://127.0.0.1:5000/api/crops/banana/diseases
+
+### Banana anthracnose
+GET http://127.0.0.1:5000/api/diseases/banana/banana_anthracnose?language=en
+
+### Banana black leaf streak
+GET http://127.0.0.1:5000/api/diseases/banana/banana_black_leaf_streak?language=en
+
+### Banana bunchy top
+GET http://127.0.0.1:5000/api/diseases/banana/banana_bunchy_top?language=en
+
+### Banana cigar end rot
+GET http://127.0.0.1:5000/api/diseases/banana/banana_cigar_end_rot?language=en
+
+### Banana Cordana leaf spot
+GET http://127.0.0.1:5000/api/diseases/banana/banana_cordana_leaf_spot?language=en
+
+### Banana Panama disease
+GET http://127.0.0.1:5000/api/diseases/banana/banana_panama_disease?language=en

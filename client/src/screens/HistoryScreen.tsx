@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { Observation } from '../types/demo';
-import type { AppStyles } from '../navigation/AppNavigator';
+import type { AppStyles } from '../theme/appStyles';
 import { palette } from '../theme/tokens';
 import EmptyState from '../components/common/EmptyState';
 

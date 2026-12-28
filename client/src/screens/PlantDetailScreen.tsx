@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { Plant, Screen } from '../types/demo';
-import type { AppStyles } from '../navigation/AppNavigator';
+import type { AppStyles } from '../theme/appStyles';
 
 interface PlantDetailScreenProps {
   styles: AppStyles;
@@ -9,6 +9,7 @@ interface PlantDetailScreenProps {
   plant: Plant;
   renderHeader: (title: string, eyebrow?: string) => ReactNode;
   onNavigate: (screen: Screen) => void;
+  onEdit: () => void;
   onDelete: () => void;
 }
 
@@ -18,6 +19,7 @@ export default function PlantDetailScreen({
   plant,
   renderHeader,
   onNavigate,
+  onEdit,
   onDelete,
 }: PlantDetailScreenProps) {
   return (
@@ -66,6 +68,9 @@ export default function PlantDetailScreen({
           Check the underside of leaves when you water. A quick look can help you notice changes early.
         </Text>
       </View>
+      <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={onEdit}>
+        <Text style={styles.secondaryButtonLabel}>{t('editPlant')}</Text>
+      </Pressable>
       <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={() => onNavigate('scanner')}>
         <Text style={styles.secondaryButtonText}>⌕</Text>
         <Text style={styles.secondaryButtonLabel}>{t('checkLeaf')}</Text>

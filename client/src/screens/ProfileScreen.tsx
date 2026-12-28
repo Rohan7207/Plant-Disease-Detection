@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import type { DemoUser, LanguageCode } from '../types/demo';
-import type { AppStyles } from '../navigation/AppNavigator';
+import type { AppStyles } from '../theme/appStyles';
 import type { languageOptions } from '../i18n/translations';
 
 interface ProfileScreenProps {

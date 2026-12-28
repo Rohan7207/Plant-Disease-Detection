@@ -1,0 +1,85 @@
+
+@baseUrl = http://127.0.0.1:5000/api
+
+### 1. LOGIN
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "plantcrudtester@example.com",
+    "password": "PlantTest@123"
+}
+
+### 2. CREATE A CROP BATCH FOR TESTING
+# @name createBatch
+POST {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "name": "Observation Test Batch",
+    "crop_code": "rice",
+    "variety": "Basmati",
+    "planted_on": "2026-11-20",
+    "cultivated_area": 1.5,
+    "area_unit": "acre",
+    "plant_count": 500,
+    "location": "Observation Test Field",
+    "notes": "Batch created for observation API testing"
+}
+
+### 3. GET ALL CROP BATCHES
+GET {{baseUrl}}/crop-batches
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 4. CREATE OBSERVATION
+# @name createObservation
+POST {{baseUrl}}/observations
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "batch_id": "{{createBatch.response.body.data.id}}",
+    "observation_type": "field_inspection",
+    "description": "Yellow spots observed on several rice leaves during field inspection."
+}
+
+### 5. GET ALL OBSERVATIONS
+GET {{baseUrl}}/observations
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 6. GET OBSERVATIONS FILTERED BY BATCH
+GET {{baseUrl}}/observations?batch_id={{createBatch.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 7. GET OBSERVATION BY ID
+GET {{baseUrl}}/observations/{{createObservation.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 8. UPDATE OBSERVATION
+PATCH {{baseUrl}}/observations/{{createObservation.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "observation_type": "disease_inspection",
+    "description": "Yellow and brown lesions observed on rice leaves. Further monitoring required."
+}
+
+### 9. UPDATE OBSERVATION DATE
+PATCH {{baseUrl}}/observations/{{createObservation.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "observed_at": "2026-11-30T10:30:00"
+}
+
+### 10. DELETE OBSERVATION
+DELETE {{baseUrl}}/observations/{{createObservation.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### 11. VERIFY DELETED OBSERVATION
+GET {{baseUrl}}/observations/{{createObservation.response.body.data.id}}
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}

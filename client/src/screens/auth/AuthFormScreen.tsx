@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import type { AuthFormValues } from '../../context/AuthContext';
-import type { AppStyles } from '../../navigation/AppNavigator';
+import type { AppStyles } from '../../theme/appStyles';
 import { palette } from '../../theme/tokens';
 
 export interface AuthFormScreenProps {
