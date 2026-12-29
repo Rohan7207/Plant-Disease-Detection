@@ -1,0 +1,24 @@
+True \ Predicted,apple__apple_scab,chilli__bacterial_spot,chilli__cercospora_leaf_spot,chilli__curl_virus,chilli__healthy_leaf,chilli__nutrition_deficiency,chilli__white_spot,citrus__citrus_canker,cotton__alternaria_leaf_spot,cotton__bacterial_blight,cotton__fusarium_wilt,cotton__healthy_leaf,cotton__verticillium_wilt,cucumber__cucumber_angular_leaf_spot,cucumber__cucumber_powdery_mildew,grape__grape_downy_mildew,rice__bacterialblight,rice__blast,rice__brownspot,rice__tungro,wheat__wheat_head_scab,wheat__wheat_powdery_mildew,wheat__wheat_stripe_rust
+apple__apple_scab,27,0,1,0,0,0,0,6,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0
+chilli__bacterial_spot,0,23,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+chilli__cercospora_leaf_spot,0,1,25,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+chilli__curl_virus,0,0,0,64,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+chilli__healthy_leaf,0,0,0,0,69,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+chilli__nutrition_deficiency,0,0,0,0,2,66,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+chilli__white_spot,0,0,0,0,0,0,30,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+citrus__citrus_canker,3,0,1,0,0,1,1,58,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0
+cotton__alternaria_leaf_spot,0,0,0,0,0,0,0,0,25,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+cotton__bacterial_blight,0,0,0,0,0,0,0,0,0,22,3,0,4,0,0,0,0,0,0,0,0,0,0
+cotton__fusarium_wilt,0,0,0,0,0,0,0,0,0,1,46,0,1,0,0,0,0,0,0,0,0,0,0
+cotton__healthy_leaf,0,0,0,0,0,0,0,0,0,0,0,27,0,0,0,0,0,0,0,0,0,0,0
+cotton__verticillium_wilt,0,0,0,0,0,0,0,0,0,3,0,0,42,0,0,0,0,0,0,0,0,0,0
+cucumber__cucumber_angular_leaf_spot,0,0,0,0,0,0,0,1,0,0,0,0,0,26,2,1,0,0,0,0,0,0,0
+cucumber__cucumber_powdery_mildew,0,0,0,0,0,0,0,0,0,0,0,0,0,2,22,3,0,0,0,0,0,0,0
+grape__grape_downy_mildew,1,0,0,0,0,0,1,1,0,0,0,0,0,1,1,36,0,1,0,0,0,0,0
+rice__bacterialblight,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,184,11,1,1,0,0,3
+rice__blast,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,137,4,0,0,0,0
+rice__brownspot,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,2,175,0,0,0,0
+rice__tungro,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,197,0,0,0
+wheat__wheat_head_scab,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,40,2,0
+wheat__wheat_powdery_mildew,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,4,2,0,3,23,2
+wheat__wheat_stripe_rust,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,40

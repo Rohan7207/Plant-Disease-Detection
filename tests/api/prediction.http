@@ -282,3 +282,78 @@ Authorization: Bearer {{login.response.body.data.tokens.access_token}}
 ### CHECK DELETED PLANT RETENTION
 GET {{baseUrl}}/predictions/006b231a-e0db-4a60-9b09-66922a051cef
 Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### Fresh Prediction
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "e1a2b3c4-5d6e-4789-8a01-234567890abc"
+}
+
+### Retry same request
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "e1a2b3c4-5d6e-4789-8a01-234567890abc"
+}
+
+
+### DEMO MODEL - FRESH PREDICTION
+# Expected model_version: mobilenetv2_demo_23_v1
+# @name demoPrediction
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "d7a1b2c3-4e5f-4678-9a01-123456789001"
+}
+
+### DEMO MODEL - RETRY SAME PREDICTION
+# Expected: same prediction, same model_version
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "d7a1b2c3-4e5f-4678-9a01-123456789001"
+}
+
+### DEMO MODEL - PREDICTION HISTORY
+GET {{baseUrl}}/predictions?page=1&per_page=5
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+
+### PHASE 2 MODEL - FRESH PREDICTION
+# Expected model_version: mobilenetv2_phase2_epoch3
+# @name phase2Prediction
+POST {{baseUrl}}/predict
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: application/json
+
+{
+    "image_asset_id": 2,
+    "idempotency_key": "d7a1b2c3-4e5f-4678-9a01-123456789002"
+}
+
+### PHASE 2 MODEL - PREDICTION HISTORY
+GET {{baseUrl}}/predictions?page=1&per_page=5
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+
+### GET DEMO MODEL PREDICTION DETAILS
+GET {{baseUrl}}/predictions/ffcde211-1605-4030-b8d7-77d86e5fd06b
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+
+### GET PHASE 2 MODEL PREDICTION DETAILS
+GET {{baseUrl}}/predictions/af3c42b7-7e1c-4e51-ba7a-7a3c8d4f9068
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}

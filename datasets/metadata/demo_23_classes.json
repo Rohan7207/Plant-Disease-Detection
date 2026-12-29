@@ -1,0 +1,29 @@
+{
+  "minimum_training_images_per_class": 100,
+  "selection_split": "train",
+  "classes": [
+    "apple__apple_scab",
+    "chilli__bacterial_spot",
+    "chilli__cercospora_leaf_spot",
+    "chilli__curl_virus",
+    "chilli__healthy_leaf",
+    "chilli__nutrition_deficiency",
+    "chilli__white_spot",
+    "citrus__citrus_canker",
+    "cotton__alternaria_leaf_spot",
+    "cotton__bacterial_blight",
+    "cotton__fusarium_wilt",
+    "cotton__healthy_leaf",
+    "cotton__verticillium_wilt",
+    "cucumber__cucumber_angular_leaf_spot",
+    "cucumber__cucumber_powdery_mildew",
+    "grape__grape_downy_mildew",
+    "rice__bacterialblight",
+    "rice__blast",
+    "rice__brownspot",
+    "rice__tungro",
+    "wheat__wheat_head_scab",
+    "wheat__wheat_powdery_mildew",
+    "wheat__wheat_stripe_rust"
+  ]
+}

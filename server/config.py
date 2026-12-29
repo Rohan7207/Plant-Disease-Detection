@@ -76,6 +76,10 @@ class Config:
 
     # Application configuration
     DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    PLANT_DISEASE_MODEL_VARIANT = os.getenv(
+        "PLANT_DISEASE_MODEL_VARIANT",
+        "phase2",
+    ).strip()
 
     CORS_ORIGINS = [
         origin.strip()

@@ -44,3 +44,103 @@ Authorization: Bearer {{login.response.body.data.tokens.access_token}}
 Content-Type: multipart/form-data; boundary=ImageBoundary
 
 --ImageBoundary--
+
+
+### 4. UPLOAD VALID PNG
+# @name uploadPng
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=----ImageBoundary
+
+------ImageBoundary
+Content-Disposition: form-data; name="image"; filename="valid.png"
+Content-Type: image/png
+
+< ./../fixtures/images/valid.png
+------ImageBoundary--
+
+### 5. UPLOAD VALID WEBP
+# @name uploadWebp
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=----ImageBoundary
+
+------ImageBoundary
+Content-Disposition: form-data; name="image"; filename="valid.webp"
+Content-Type: image/webp
+
+< ./../fixtures/images/valid.webp
+------ImageBoundary--
+
+### 6. UPLOAD IMAGE WITH QUALITY WARNINGS
+# @name uploadDark
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=----ImageBoundary
+
+------ImageBoundary
+Content-Disposition: form-data; name="image"; filename="dark.png"
+Content-Type: image/png
+
+< ./../fixtures/images/dark.png
+------ImageBoundary--
+
+### 7. REJECT IMAGE WITH SMALL DIMENSIONS
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=----ImageBoundary
+
+------ImageBoundary
+Content-Disposition: form-data; name="image"; filename="small.png"
+Content-Type: image/png
+
+< ./../fixtures/images/small.png
+------ImageBoundary--
+
+### 8. REJECT UNSUPPORTED IMAGE FORMAT
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=----ImageBoundary
+
+------ImageBoundary
+Content-Disposition: form-data; name="image"; filename="unsupported.bmp"
+Content-Type: image/bmp
+
+< ./../fixtures/images/unsupported.bmp
+------ImageBoundary--
+
+### 9. REJECT CORRUPTED IMAGE
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=----ImageBoundary
+
+------ImageBoundary
+Content-Disposition: form-data; name="image"; filename="corrupt.jpg"
+Content-Type: image/jpeg
+
+< ./../fixtures/images/corrupt.jpg
+------ImageBoundary--
+
+### 10. REJECT EMPTY IMAGE
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=----ImageBoundary
+
+------ImageBoundary
+Content-Disposition: form-data; name="image"; filename="empty.jpg"
+Content-Type: image/jpeg
+
+< ./../fixtures/images/empty.jpg
+------ImageBoundary--
+
+### 11. REJECT OVERSIZED IMAGE
+POST {{baseUrl}}/images/upload
+Authorization: Bearer {{login.response.body.data.tokens.access_token}}
+Content-Type: multipart/form-data; boundary=----ImageBoundary
+
+------ImageBoundary
+Content-Disposition: form-data; name="image"; filename="oversized.png"
+Content-Type: image/png
+
+< ./../fixtures/images/oversized.png
+------ImageBoundary--

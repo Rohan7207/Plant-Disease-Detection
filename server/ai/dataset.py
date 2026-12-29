@@ -50,7 +50,7 @@ eval_transform = transforms.Compose([
 
 class PlantDiseaseDataset(Dataset):
 
-    def __init__(self, split, transform=None):
+    def __init__(self, split, transform=None, class_names=None):
         if split not in {"train", "val", "test"}:
             raise ValueError(f"Invalid split: {split}")
 
@@ -63,20 +63,38 @@ class PlantDiseaseDataset(Dataset):
         ) as file:
             rows = list(csv.DictReader(file))
 
+        retained_classes = {
+            row["Class"] for row in rows
+            if row["Classification_Action"] == "KEEP"
+        }
+
+        if class_names is None:
+            # Preserve the existing all-class behavior when no allowlist is supplied.
+            self.classes = sorted(retained_classes)
+        else:
+            self.classes = list(class_names)
+            if not self.classes:
+                raise ValueError("class_names must contain at least one class")
+            if len(self.classes) != len(set(self.classes)):
+                raise ValueError("class_names must not contain duplicate classes")
+
+            unknown_classes = set(self.classes) - set(retained_classes)
+            if unknown_classes:
+                raise ValueError(
+                    "class_names contains classes absent from the retained manifest: "
+                    f"{sorted(unknown_classes)}"
+                )
+
+        allowed_classes = set(self.classes)
         self.samples = [
             row for row in rows
             if row["Classification_Action"] == "KEEP"
             and row["Split"] == split
+            and row["Class"] in allowed_classes
         ]
 
         if not self.samples:
             raise ValueError(f"No images found for split: {split}")
-
-        # One consistent label mapping for all splits.
-        self.classes = sorted({
-            row["Class"] for row in rows
-            if row["Classification_Action"] == "KEEP"
-        })
 
         self.class_to_idx = {
             class_name: index

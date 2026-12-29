@@ -58,3 +58,6 @@ datasets/*.png
 # OS files
 .DS_Store
 Thumbs.db
+
+# Real-world model evaluation images and generated reports
+model_real_image_test/

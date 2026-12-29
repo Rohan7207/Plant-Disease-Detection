@@ -25,9 +25,6 @@ from server.utils.exceptions import ValidationError, NotFoundError
 logger = logging.getLogger(__name__)
 
 
-MODEL_VERSION = "mobilenetv2_phase2_epoch3"
-
-
 class PredictionService:
 
     def __init__(self):
@@ -281,12 +278,15 @@ class PredictionService:
                 temp_path = Path(temp_file.name)
 
             # 6. Run existing MobileNetV2 inference.
-            result = self.predictor.predict(temp_path)
+            predictor = self.predictor
+            result = predictor.predict(temp_path)
 
             if not result["success"]:
                 raise ValidationError(
                     "Image failed AI prediction quality checks."
                 )
+
+            model_version = predictor.model_version
 
         finally:
             if temp_path and temp_path.exists():
@@ -336,7 +336,7 @@ class PredictionService:
                 result["confidence"] / 100,
                 5
             ),
-            model_version=MODEL_VERSION,
+            model_version=model_version,
             idempotency_key=idempotency_key
         )
 
@@ -359,7 +359,7 @@ class PredictionService:
                 "disease": result["disease"],
                 "is_healthy": disease.is_healthy,
                 "confidence": result["confidence"],
-                "model_version": MODEL_VERSION,
+                "model_version": model_version,
                 "top_predictions": result["top_predictions"],
                 "quality": result["quality"],
                 "created_at": prediction.created_at.isoformat()
