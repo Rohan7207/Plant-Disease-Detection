@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { cropCatalog } from '../data/demoData';
 import { saveLocalUserData } from '../storage/userDataStore';
 import { useAuthContext } from '../context/AuthContext';
+import { parsePositiveWholeNumber } from '../utils/plantCountValidation';
 import type {
   Batch,
   DemoFormKind,
@@ -163,8 +164,8 @@ export function useDashboard() {
       return { kind: 'plant', item };
     }
 
-    const parsedCount = Number.parseInt(formValues.plantCount, 10);
-    if (!Number.isInteger(parsedCount) || parsedCount < 1) {
+    const parsedCount = parsePositiveWholeNumber(formValues.plantCount);
+    if (parsedCount === null) {
       Alert.alert('Invalid plant count', 'Enter a whole number greater than zero.');
       return null;
     }

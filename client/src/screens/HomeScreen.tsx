@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import AppButton from '../components/common/AppButton';
+import EmptyState from '../components/common/EmptyState';
 import RecentPredictions from '../components/dashboard/RecentPredictions';
 import SummaryCard from '../components/dashboard/SummaryCard';
+import type { CropCatalogStatus } from '../hooks/useCropCatalog';
 import type { CropCatalogItem, Observation, Plant, Screen } from '../types/demo';
 import type { AppStyles } from '../theme/appStyles';
 
@@ -13,6 +15,9 @@ interface HomeScreenProps {
   plants: Plant[];
   observations: Observation[];
   cropCatalog: CropCatalogItem[];
+  cropCatalogStatus: CropCatalogStatus;
+  cropCatalogError: string;
+  onRetryCropCatalog: () => void;
   renderHeader: (title: string, eyebrow?: string) => ReactNode;
   renderSectionHeading: (title: string, action?: string, onAction?: () => void) => ReactNode;
   renderObservation: (item: Observation, index: number) => ReactNode;
@@ -27,6 +32,9 @@ export default function HomeScreen({
   plants,
   observations,
   cropCatalog,
+  cropCatalogStatus,
+  cropCatalogError,
+  onRetryCropCatalog,
   renderHeader,
   renderSectionHeading,
   renderObservation,
@@ -130,7 +138,28 @@ export default function HomeScreen({
 
       <View style={styles.sectionSpace}>
         {renderSectionHeading(t('exploreCrops'))}
-        <Text style={styles.catalogDisclaimer}>{t('sampleCatalog')}</Text>
+        <Text style={styles.catalogDisclaimer}>
+          {t(cropCatalogStatus === 'live'
+            ? 'liveCatalog'
+            : cropCatalogStatus === 'loading'
+              ? 'loadingCatalog'
+              : cropCatalogStatus === 'error'
+                ? 'catalogUnavailable'
+                : 'sampleCatalog')}
+        </Text>
+        {cropCatalogStatus === 'loading' ? (
+          <ActivityIndicator accessibilityLabel={t('loadingCatalog')} color="#1D503D" />
+        ) : null}
+        {cropCatalogError ? (
+          <>
+            <Text accessibilityRole="alert" style={styles.persistenceWarning}>{cropCatalogError}</Text>
+            <Pressable accessibilityRole="button" onPress={onRetryCropCatalog}>
+              <Text style={[styles.catalogDisclaimer, { color: '#1D503D', fontWeight: '700' }]}>
+                {t('retry')}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalCards}>
           {cropCatalog.map((crop) => (
             <View key={crop.id} style={styles.cropCard}>
@@ -138,10 +167,13 @@ export default function HomeScreen({
                 <Text style={styles.cropEmoji}>{crop.emoji}</Text>
               </View>
               <Text style={styles.cropName}>{crop.name}</Text>
-              <Text style={styles.cropSample}>SAMPLE</Text>
+              <Text style={styles.cropSample}>{cropCatalogStatus === 'live' ? 'LIVE' : 'SAMPLE'}</Text>
             </View>
           ))}
         </ScrollView>
+        {cropCatalogStatus === 'live' && cropCatalog.length === 0 ? (
+          <EmptyState message={t('emptyCatalog')} />
+        ) : null}
       </View>
 
       <Pressable style={styles.batchShortcut} onPress={() => onNavigate('batches')} accessibilityRole="button">

@@ -6,12 +6,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { cropCatalog, demoPrediction } from '../data/demoData';
+import { demoPrediction } from '../data/demoData';
 import { languageOptions } from '../i18n/translations';
 import { useAuth } from '../hooks/useAuth';
 import { useDashboard } from '../hooks/useDashboard';
 import { usePredictions } from '../hooks/usePredictions';
 import { useAppNavigation } from '../hooks/useAppNavigation';
+import { useCropCatalog } from '../hooks/useCropCatalog';
 import { styles } from '../theme/appStyles';
 import AppHeader from '../components/common/AppHeader';
 import Loading from '../components/common/Loading';
@@ -101,6 +102,12 @@ export default function AppNavigator() {
     removeImage,
     scanLeaf: runDemoScan,
   } = usePredictions(setObservations);
+  const {
+    catalog: availableCropCatalog,
+    status: cropCatalogStatus,
+    error: cropCatalogError,
+    retry: retryCropCatalog,
+  } = useCropCatalog(currentUser?.id ?? null);
   const clearAuthError = useCallback(() => setAuthError(''), [setAuthError]);
   const {
     screen,
@@ -200,7 +207,10 @@ export default function AppNavigator() {
       userName={currentUser?.fullName ?? ''}
       plants={plants}
       observations={observations}
-      cropCatalog={cropCatalog}
+      cropCatalog={availableCropCatalog}
+      cropCatalogStatus={cropCatalogStatus}
+      cropCatalogError={cropCatalogError}
+      onRetryCropCatalog={retryCropCatalog}
       renderHeader={renderHeader}
       renderSectionHeading={renderSectionHeading}
       renderObservation={renderObservation}

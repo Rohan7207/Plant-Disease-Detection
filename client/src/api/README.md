@@ -1,13 +1,15 @@
 # API integration status
 
-The client currently has no implemented backend API contract. The configured
-`EXPO_PUBLIC_API_BASE_URL` in `.env.example` is a placeholder and is not read by
-the application. Authentication, garden data, preferences, and scan images are
-handled locally; predictions use fixed sample data and are not sent to a model
-or server.
+When `EXPO_PUBLIC_API_BASE_URL` is set to the backend origin, the client loads
+the public `GET /api/crops` catalog. A loading indicator, retry action, and
+visible fallback error are provided; local sample crops remain available when
+the API is not configured or cannot be reached.
+For Android local development, use `10.0.2.2` from the emulator or the
+development computer's LAN IP from a physical device. Use HTTPS for release
+builds; Android release networking does not permit cleartext HTTP by default.
 
-Do not add request methods to `client.ts`, `auth.api.ts`, `plants.api.ts`,
-`batches.api.ts`, `predictions.api.ts`, or `dashboard.api.ts` until the backend
-provides the corresponding paths, methods, request and response schemas,
-authentication/session rules, and image-upload behavior. No endpoint or response
-shape is assumed here.
+Authentication, garden data, preferences, and scan history remain local demo
+functionality. Scan results are simulated and are not sent to a model or server.
+The backend's protected routes require its own JWT session, and prediction
+requires an uploaded image asset and an idempotency key; the local demo account
+does not provide that session.

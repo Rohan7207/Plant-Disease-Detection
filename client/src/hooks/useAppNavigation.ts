@@ -30,14 +30,29 @@ export function useAppNavigation({
   const [selectedPlant, setSelectedPlant] = useState<Plant>(initialPlants[0]);
   const [selectedBatch, setSelectedBatch] = useState<Batch>(initialBatches[0]);
   const [selectedObservation, setSelectedObservation] = useState<Observation>(initialObservations[0]);
+  const [plantDetailParent, setPlantDetailParent] = useState<Screen>('plants');
+  const [batchListParent, setBatchListParent] = useState<Screen>('plants');
+  const [batchDetailParent, setBatchDetailParent] = useState<Screen>('batches');
+  const [observationDetailParent, setObservationDetailParent] = useState<Screen>('history');
+
+  const setAppScreen = useCallback((nextScreen: Screen) => {
+    if (nextScreen === 'batches' && screen !== 'batches' && screen !== 'batch-detail') {
+      setBatchListParent(screen);
+    }
+    setScreen(nextScreen);
+  }, [screen]);
 
   const activeTab: Tab = screen === 'result'
     ? 'scanner'
-    : screen === 'batches' || screen === 'batch-detail' || screen === 'plant-detail'
-      ? 'plants'
-      : screen === 'observation-detail'
-        ? 'history'
-        : screen;
+    : screen === 'plant-detail'
+      ? plantDetailParent === 'home' ? 'home' : 'plants'
+      : screen === 'batches'
+        ? batchListParent === 'home' ? 'home' : 'plants'
+        : screen === 'batch-detail'
+          ? batchDetailParent === 'home' ? 'home' : 'plants'
+          : screen === 'observation-detail'
+            ? observationDetailParent === 'home' ? 'home' : 'history'
+            : screen;
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -56,19 +71,19 @@ export function useAppNavigation({
       }
 
       if (screen === 'plant-detail') {
-        setScreen('plants');
+        setScreen(plantDetailParent);
         return true;
       }
       if (screen === 'batches') {
-        setScreen('plants');
+        setScreen(batchListParent);
         return true;
       }
       if (screen === 'batch-detail') {
-        setScreen('batches');
+        setScreen(batchDetailParent);
         return true;
       }
       if (screen === 'observation-detail') {
-        setScreen('history');
+        setScreen(observationDetailParent);
         return true;
       }
       if (screen === 'result') {
@@ -88,25 +103,32 @@ export function useAppNavigation({
     authenticated,
     closeForm,
     formOpen,
+    batchDetailParent,
+    batchListParent,
     onAuthErrorClear,
     onAuthScreenChange,
+    observationDetailParent,
+    plantDetailParent,
     screen,
   ]);
 
   const openPlant = useCallback((plant: Plant) => {
     setSelectedPlant(plant);
+    setPlantDetailParent(screen);
     setScreen('plant-detail');
-  }, []);
+  }, [screen]);
 
   const openBatch = useCallback((batch: Batch) => {
     setSelectedBatch(batch);
+    setBatchDetailParent(screen);
     setScreen('batch-detail');
-  }, []);
+  }, [screen]);
 
   const openObservation = useCallback((observation: Observation) => {
     setSelectedObservation(observation);
+    setObservationDetailParent(screen);
     setScreen('observation-detail');
-  }, []);
+  }, [screen]);
 
   const resetSelections = useCallback((plants: Plant[], batches: Batch[], observations: Observation[]) => {
     setSelectedPlant(plants[0] ?? initialPlants[0]);
@@ -115,13 +137,13 @@ export function useAppNavigation({
   }, []);
 
   const backScreen: Screen | null = screen === 'plant-detail'
-    ? 'plants'
+    ? plantDetailParent
     : screen === 'batches'
-      ? 'plants'
+      ? batchListParent
       : screen === 'batch-detail'
-        ? 'batches'
+        ? batchDetailParent
         : screen === 'observation-detail'
-          ? 'history'
+          ? observationDetailParent
           : screen === 'result'
             ? 'scanner'
             : screen === 'profile' || screen === 'home' || screen === 'plants'
@@ -131,7 +153,7 @@ export function useAppNavigation({
 
   return {
     screen,
-    setScreen,
+    setScreen: setAppScreen,
     activeTab,
     selectedPlant,
     setSelectedPlant,
