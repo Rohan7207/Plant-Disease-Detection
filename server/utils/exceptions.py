@@ -11,11 +11,11 @@ class AppError(Exception):
 
 class ValidationError(AppError):
 
-    def __init__(self, message):
+    def __init__(self, message, status_code=400, error_code="VALIDATION_ERROR"):
         super().__init__(
             message,
-            status_code=400,
-            error_code="VALIDATION_ERROR"
+            status_code=status_code,
+            error_code=error_code
         )
 
 

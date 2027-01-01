@@ -42,13 +42,13 @@ export default function PlantsScreen({
 }: PlantsScreenProps) {
   return (
     <>
-      {renderHeader(t('allPlants'), 'A LITTLE GREEN, EVERYWHERE')}
-      <Text style={styles.welcomeNote}>Your plants, their care notes and all the small wins.</Text>
+      {renderHeader(t('allPlants'), t('yourGarden').toLocaleUpperCase())}
+      <Text style={styles.welcomeNote}>{t('plantListSubtitle')}</Text>
       <View style={styles.listSummary}>
         <View style={styles.listSummaryIcon}><Text style={styles.gardenIconText}>🌱</Text></View>
         <View>
-          <Text style={styles.listSummaryTitle}>{plants.length} plants in your demo garden</Text>
-          <Text style={styles.mutedText}>Locally stored sample collection</Text>
+          <Text style={styles.listSummaryTitle}>{plants.length} {t('plantRecords')}</Text>
+          <Text style={styles.mutedText}>{t('accountGardenData')}</Text>
         </View>
       </View>
       <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={onAddPlant}>

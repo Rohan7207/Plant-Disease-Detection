@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
-import { initialBatches, initialObservations, initialPlants } from '../data/demoData';
 import type {
   Batch,
   Observation,
@@ -27,9 +26,9 @@ export function useAppNavigation({
   onAuthErrorClear,
 }: UseAppNavigationOptions) {
   const [screen, setScreen] = useState<Screen>('home');
-  const [selectedPlant, setSelectedPlant] = useState<Plant>(initialPlants[0]);
-  const [selectedBatch, setSelectedBatch] = useState<Batch>(initialBatches[0]);
-  const [selectedObservation, setSelectedObservation] = useState<Observation>(initialObservations[0]);
+  const [selectedPlant, setSelectedPlant] = useState<Plant | null>(null);
+  const [selectedBatch, setSelectedBatch] = useState<Batch | null>(null);
+  const [selectedObservation, setSelectedObservation] = useState<Observation | null>(null);
   const [plantDetailParent, setPlantDetailParent] = useState<Screen>('plants');
   const [batchListParent, setBatchListParent] = useState<Screen>('plants');
   const [batchDetailParent, setBatchDetailParent] = useState<Screen>('batches');
@@ -131,9 +130,9 @@ export function useAppNavigation({
   }, [screen]);
 
   const resetSelections = useCallback((plants: Plant[], batches: Batch[], observations: Observation[]) => {
-    setSelectedPlant(plants[0] ?? initialPlants[0]);
-    setSelectedBatch(batches[0] ?? initialBatches[0]);
-    setSelectedObservation(observations[0] ?? initialObservations[0]);
+    setSelectedPlant(plants[0] ?? null);
+    setSelectedBatch(batches[0] ?? null);
+    setSelectedObservation(observations[0] ?? null);
   }, []);
 
   const backScreen: Screen | null = screen === 'plant-detail'

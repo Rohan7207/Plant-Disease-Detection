@@ -6,11 +6,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { demoPrediction } from '../data/demoData';
 import { languageOptions } from '../i18n/translations';
 import { useAuth } from '../hooks/useAuth';
 import { useDashboard } from '../hooks/useDashboard';
-import { usePredictions } from '../hooks/usePredictions';
+import { mapPredictionToObservation, usePredictions } from '../hooks/usePredictions';
+import { useModelCapabilities } from '../hooks/useModelCapabilities';
+import { usePredictionHistory } from '../hooks/usePredictionHistory';
+import { useAnalyticsDashboard } from '../hooks/useAnalyticsDashboard';
 import { useAppNavigation } from '../hooks/useAppNavigation';
 import { useCropCatalog } from '../hooks/useCropCatalog';
 import { styles } from '../theme/appStyles';
@@ -36,7 +38,6 @@ import AuthScreen from '../screens/auth/AuthScreen';
 import type {
   Batch,
   Observation,
-  PersistedUserData,
   Plant,
 } from '../types/demo';
 
@@ -62,26 +63,28 @@ export default function AppNavigator() {
     signOut,
   } = useAuth();
   const {
+    catalog: availableCropCatalog,
+    status: cropCatalogStatus,
+    error: cropCatalogError,
+    retry: retryCropCatalog,
+  } = useCropCatalog(currentUser?.id ?? null);
+  const {
+    capabilities,
+    loading: capabilitiesLoading,
+    error: capabilitiesError,
+    retry: retryCapabilities,
+  } = useModelCapabilities(Boolean(currentUser));
+  const predictionHistory = usePredictionHistory(Boolean(currentUser));
+  const analytics = useAnalyticsDashboard(Boolean(currentUser));
+  const {
     plants,
     batches,
-    observations,
-    setObservations,
-    remindersEnabled,
-    setRemindersEnabled,
     plantSearch,
     setPlantSearch,
     plantCategory,
     setPlantCategory,
-    historySearch,
-    setHistorySearch,
-    historyFilter,
-    setHistoryFilter,
     visiblePlants,
-    visibleObservations,
     userDataReady,
-    hydrate,
-    clear,
-    snapshot,
     formKind,
     editingPlantId,
     editingBatchId,
@@ -92,7 +95,7 @@ export default function AppNavigator() {
     saveDemoForm,
     confirmRemovePlant,
     confirmRemoveBatch,
-  } = useDashboard();
+  } = useDashboard(availableCropCatalog);
   const {
     selectedImage,
     setSelectedImage,
@@ -100,14 +103,16 @@ export default function AppNavigator() {
     selectImage,
     takePhoto,
     removeImage,
-    scanLeaf: runDemoScan,
-  } = usePredictions(setObservations);
-  const {
-    catalog: availableCropCatalog,
-    status: cropCatalogStatus,
-    error: cropCatalogError,
-    retry: retryCropCatalog,
-  } = useCropCatalog(currentUser?.id ?? null);
+    scanLeaf,
+    prediction,
+    setSelectedCropCode,
+    activeCropCode,
+    isCropSupported,
+    plantId,
+    batchId,
+    choosePlant,
+    chooseBatch,
+  } = usePredictions(capabilities, plants, batches);
   const clearAuthError = useCallback(() => setAuthError(''), [setAuthError]);
   const {
     screen,
@@ -132,11 +137,12 @@ export default function AppNavigator() {
     onAuthErrorClear: clearAuthError,
   });
 
-  const activateUser = (data: PersistedUserData) => {
-    setCurrentUser(data.user);
-    setLanguage(data.user.language);
-    hydrate(data);
-    resetSelections(data.plants, data.batches, data.observations);
+  const activateUser = (user: NonNullable<typeof currentUser>) => {
+    setCurrentUser(user);
+    setLanguage(user.language);
+    choosePlant(null);
+    chooseBatch(null);
+    resetSelections([], [], []);
     setSelectedImage(null);
     setPersistenceError('');
     setScreen('home');
@@ -149,38 +155,39 @@ export default function AppNavigator() {
   };
 
   const handleSaveDemoForm = () => {
-    const saved = saveDemoForm();
-    if (saved?.kind === 'plant') setSelectedPlant(saved.item);
-    if (saved?.kind === 'batch') setSelectedBatch(saved.item);
+    void saveDemoForm().then((saved) => {
+      if (saved?.kind === 'plant') setSelectedPlant(saved.item);
+      if (saved?.kind === 'batch') setSelectedBatch(saved.item);
+    });
   };
 
   const logout = async () => {
     if (!currentUser || !userDataReady) return;
-
-    const savedData = snapshot();
-    if (!savedData) return;
-    if (!await signOut(savedData)) return;
-
-    clear();
+    await signOut();
     setSelectedImage(null);
+    choosePlant(null);
+    chooseBatch(null);
     setScreen('home');
   };
 
-  const scanLeaf = async () => {
-    if (await runDemoScan()) setScreen('result');
+  const runScan = async () => {
+    const result = await scanLeaf();
+    if (result) {
+      predictionHistory.refresh();
+      analytics.refresh();
+      setScreen('result');
+    }
   };
 
   const renderHeader = (title: string, eyebrow?: string) => (
     <AppHeader
       title={title}
       eyebrow={eyebrow}
-      backLabel="Back"
+      backLabel={t('back')}
       profileLabel={t('profileTitle')}
       userInitial={currentUser?.fullName.trim().charAt(0).toLocaleUpperCase() || 'P'}
       onBack={backScreen ? () => setScreen(backScreen) : undefined}
       onProfile={() => setScreen('profile')}
-      notificationTitle={t('done')}
-      notificationMessage={t('notification')}
     />
   );
 
@@ -193,11 +200,11 @@ export default function AppNavigator() {
   );
 
   const renderBatchCard = (batch: Batch) => (
-    <BatchCard key={batch.id} batch={batch} styles={styles} onPress={openBatch} />
+    <BatchCard key={batch.id} batch={batch} styles={styles} t={t} onPress={openBatch} />
   );
 
   const renderObservation = (item: Observation, index: number) => (
-    <ObservationRow key={item.id} observation={item} index={index} styles={styles} onPress={openObservation} />
+    <ObservationRow key={item.id} observation={item} index={index} styles={styles} t={t} onPress={openObservation} />
   );
 
   const renderHome = () => (
@@ -206,7 +213,13 @@ export default function AppNavigator() {
       t={t}
       userName={currentUser?.fullName ?? ''}
       plants={plants}
-      observations={observations}
+      observations={(analytics.data?.recent_predictions ?? []).map((item) => mapPredictionToObservation(item))}
+      dashboard={analytics.data}
+      dashboardLoading={analytics.loading}
+      dashboardError={analytics.error}
+      dashboardPeriod={analytics.period}
+      setDashboardPeriod={analytics.setPeriod}
+      onRetryDashboard={analytics.refresh}
       cropCatalog={availableCropCatalog}
       cropCatalogStatus={cropCatalogStatus}
       cropCatalogError={cropCatalogError}
@@ -216,6 +229,9 @@ export default function AppNavigator() {
       renderObservation={renderObservation}
       onNavigate={setScreen}
       onOpenPlant={openPlant}
+      batches={batches}
+      onOpenBatch={openBatch}
+      onOpenObservation={openObservation}
     />
   );
 
@@ -228,7 +244,24 @@ export default function AppNavigator() {
       onTakePhoto={takePhoto}
       onSelectImage={selectImage}
       onRemoveImage={removeImage}
-      onScan={() => { void scanLeaf(); }}
+      onScan={() => { void runScan(); }}
+      capabilitiesLoading={capabilitiesLoading}
+      capabilitiesError={capabilitiesError}
+      modelVersion={capabilities?.model_version ?? ''}
+      classCount={capabilities?.class_count ?? 0}
+      supportedCrops={capabilities?.supported_crops ?? []}
+      cropCatalog={availableCropCatalog}
+      selectedCropCode={activeCropCode}
+      cropLocked={Boolean(plantId || batchId)}
+      cropSupported={isCropSupported}
+      onSelectCrop={setSelectedCropCode}
+      plants={plants}
+      batches={batches}
+      plantId={plantId}
+      batchId={batchId}
+      onSelectPlant={choosePlant}
+      onSelectBatch={chooseBatch}
+      onRetryCapabilities={retryCapabilities}
     />
   );
 
@@ -236,8 +269,9 @@ export default function AppNavigator() {
     <PredictionResultScreen
       styles={styles}
       t={t}
-      demoPrediction={demoPrediction}
+      prediction={prediction}
       selectedImage={selectedImage}
+      language={language}
       onNavigate={setScreen}
       onClearImage={removeImage}
     />
@@ -263,7 +297,7 @@ export default function AppNavigator() {
     />
   );
 
-  const renderPlantDetail = () => (
+  const renderPlantDetail = () => selectedPlant ? (
     <PlantDetailScreen
       styles={styles}
       t={t}
@@ -273,7 +307,7 @@ export default function AppNavigator() {
       onEdit={() => openDemoForm('plant', selectedPlant)}
       onDelete={() => confirmRemovePlant(selectedPlant, () => setScreen('plants'))}
     />
-  );
+  ) : null;
 
   const renderBatches = () => (
     <BatchesScreen
@@ -286,7 +320,7 @@ export default function AppNavigator() {
     />
   );
 
-  const renderBatchDetail = () => (
+  const renderBatchDetail = () => selectedBatch ? (
     <BatchDetailScreen
       styles={styles}
       t={t}
@@ -295,30 +329,37 @@ export default function AppNavigator() {
       onEdit={() => openDemoForm('batch', selectedBatch)}
       onDelete={() => confirmRemoveBatch(selectedBatch, () => setScreen('batches'))}
     />
-  );
+  ) : null;
 
   const renderHistory = () => (
     <HistoryScreen
       styles={styles}
       t={t}
-      search={historySearch}
-      setSearch={setHistorySearch}
-      filter={historyFilter}
-      setFilter={setHistoryFilter}
-      visibleObservations={visibleObservations}
+      search={predictionHistory.query}
+      setSearch={predictionHistory.setQuery}
+      filter={predictionHistory.filter}
+      setFilter={predictionHistory.setFilter}
+      visibleObservations={predictionHistory.observations}
       renderHeader={renderHeader}
       renderObservation={renderObservation}
+      loading={predictionHistory.loading}
+      error={predictionHistory.error}
+      total={predictionHistory.total}
+      hasNext={predictionHistory.hasNext}
+      onLoadMore={predictionHistory.loadMore}
+      onRetry={predictionHistory.refresh}
     />
   );
 
-  const renderObservationDetail = () => (
+  const renderObservationDetail = () => selectedObservation ? (
     <PredictionDetailScreen
       styles={styles}
       t={t}
       observation={selectedObservation}
+      language={language}
       renderHeader={renderHeader}
     />
-  );
+  ) : null;
 
   const renderProfile = () => currentUser ? (
     <ProfileScreen
@@ -327,8 +368,6 @@ export default function AppNavigator() {
       user={currentUser}
       language={language}
       languageOptions={languageOptions}
-      remindersEnabled={remindersEnabled}
-      setRemindersEnabled={setRemindersEnabled}
       onChooseLanguage={chooseLanguage}
       onLogout={() => { void logout(); }}
       renderHeader={renderHeader}
@@ -339,8 +378,8 @@ export default function AppNavigator() {
     if (isScanning) {
       return (
         <Loading
-          title="Preparing your sample"
-          description="A short demo moment — no image analysis is taking place."
+          title={t('analyzingImage')}
+          description={t('uploadingForAnalysis')}
         />
       );
     }
@@ -410,6 +449,7 @@ export default function AppNavigator() {
         editingPlantId={editingPlantId}
         editingBatchId={editingBatchId}
         formValues={formValues}
+        cropCatalog={availableCropCatalog}
         setFormValues={setFormValues}
         onClose={closeDemoForm}
         onSave={handleSaveDemoForm}

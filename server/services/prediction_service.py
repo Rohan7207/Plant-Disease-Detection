@@ -1,5 +1,6 @@
 ﻿
 import logging
+import math
 import tempfile
 import uuid
 
@@ -7,7 +8,7 @@ from pathlib import Path
 
 import requests
 
-from flask import current_app
+from flask import current_app, g, has_request_context
 from sqlalchemy import select, func, and_
 from sqlalchemy.exc import IntegrityError
 
@@ -19,7 +20,7 @@ from server.models.crop import Crop
 from server.models.disease import Disease
 from server.models.plant import Plant
 from server.models.crop_batch import CropBatch
-from server.utils.exceptions import ValidationError, NotFoundError
+from server.utils.exceptions import AppError, ValidationError, NotFoundError
 
 
 logger = logging.getLogger(__name__)
@@ -54,15 +55,8 @@ class PredictionService:
             )
 
     def _get_image(self, image_asset_id, user_id):
-
-        try:
-            image_asset_id = int(image_asset_id)
-
-        except (ValueError, TypeError):
-            raise ValidationError("Invalid image_asset_id.")
-
-        if image_asset_id <= 0:
-            raise ValidationError("Invalid image_asset_id.")
+        if isinstance(image_asset_id, bool) or not isinstance(image_asset_id, int) or image_asset_id <= 0:
+            raise ValidationError("image_asset_id must be a positive integer.", error_code="INVALID_IMAGE_ASSET_ID")
 
         image = db.session.scalar(
             select(ImageAsset).where(
@@ -117,30 +111,117 @@ class PredictionService:
             )
 
         return parent
+    
+    def _resolve_prediction_crop(
+        self,
+        plant,
+        batch,
+        crop_code=None,
+    ):
+        # A selected plant or batch determines the crop.
+        parent_crop_id = (
+            plant.crop_id if plant else
+            batch.crop_id if batch else
+            None
+        )
+
+        if parent_crop_id is not None:
+            crop = db.session.scalar(
+                select(Crop).where(
+                    Crop.id == parent_crop_id,
+                    Crop.is_active.is_(True)
+                )
+            )
+
+            if not crop:
+                raise ValidationError(
+                    "The selected plant or batch has an inactive crop.",
+                    error_code="INVALID_CROP",
+                )
+
+            # If frontend also sends a crop code, verify it.
+            if crop_code is not None:
+                if not isinstance(crop_code, str):
+                    raise ValidationError("Invalid crop_code.")
+
+                if crop.code != crop_code.strip().lower():
+                    raise ValidationError(
+                        "Selected crop does not match the plant or batch.",
+                        error_code="CROP_MISMATCH",
+                    )
+
+            return crop
+
+        if not isinstance(crop_code, str) or not crop_code.strip():
+            raise ValidationError(
+                "Please select a crop before analyzing the image.",
+                error_code="CROP_REQUIRED",
+            )
+
+        crop = db.session.scalar(
+            select(Crop).where(
+                Crop.code == crop_code.strip().lower(),
+                Crop.is_active.is_(True)
+            )
+        )
+
+        if not crop:
+            raise ValidationError(
+                "The selected crop is not available.",
+                error_code="INVALID_CROP",
+            )
+
+        return crop
 
     def _download_image(self, image_asset):
+        request_id = getattr(g, "request_id", "unavailable") if has_request_context() else "unavailable"
 
         endpoint = current_app.config.get(
             "IMAGEKIT_URL_ENDPOINT", ""
         ).rstrip("/")
 
         if not endpoint:
-            raise RuntimeError(
-                "IMAGEKIT_URL_ENDPOINT is not configured."
+            logger.error("ImageKit endpoint is not configured stage=image_download request_id=%s", request_id)
+            raise AppError(
+                "Image retrieval is temporarily unavailable.",
+                status_code=503,
+                error_code="IMAGE_STORAGE_UNAVAILABLE",
             )
 
         image_url = (
             f"{endpoint}/{image_asset.storage_key.lstrip('/')}"
         )
 
-        response = requests.get(
-            image_url,
-            timeout=60
-        )
+        try:
+            response = requests.get(image_url, timeout=60)
+        except requests.Timeout as error:
+            logger.warning("ImageKit download timed out stage=image_download request_id=%s", request_id)
+            raise AppError(
+                "Image retrieval took too long. Please try again.",
+                status_code=503,
+                error_code="IMAGE_STORAGE_TIMEOUT",
+            ) from error
+        except requests.RequestException as error:
+            logger.exception("ImageKit download failed stage=image_download request_id=%s", request_id)
+            raise AppError(
+                "Image retrieval is temporarily unavailable.",
+                status_code=503,
+                error_code="IMAGE_STORAGE_UNAVAILABLE",
+            ) from error
 
         if not response.ok:
-            raise RuntimeError(
-                "Unable to retrieve the uploaded image from ImageKit."
+            logger.warning("ImageKit download returned an error stage=image_download status=%s request_id=%s", response.status_code, request_id)
+            raise AppError(
+                "Image retrieval is temporarily unavailable.",
+                status_code=503,
+                error_code="IMAGE_STORAGE_UNAVAILABLE",
+            )
+
+        if not response.content:
+            raise ValidationError(
+                "The uploaded image could not be read. Please upload it again.",
+                status_code=422,
+                error_code="INVALID_STORED_IMAGE",
             )
 
         return response.content
@@ -150,7 +231,8 @@ class PredictionService:
         prediction,
         image_asset,
         plant,
-        batch
+        batch,
+        crop
     ):
         return (
             prediction.image_asset_id == image_asset.id
@@ -160,6 +242,7 @@ class PredictionService:
             and prediction.batch_id == (
                 batch.id if batch else None
             )
+            and prediction.crop_id == crop.id
         )
 
     def _get_existing_prediction(
@@ -168,7 +251,8 @@ class PredictionService:
         idempotency_key,
         image_asset,
         plant,
-        batch
+        batch,
+        crop,
     ):
         existing = db.session.scalar(
             select(Prediction).where(
@@ -184,10 +268,12 @@ class PredictionService:
             existing,
             image_asset,
             plant,
-            batch
+            batch,
+            crop
         ):
             raise ValidationError(
-                "Idempotency key was already used for a different request."
+                "Idempotency key was already used for a different request.",
+                error_code="IDEMPOTENCY_CONFLICT",
             )
 
         if existing.result_data is None:
@@ -204,11 +290,14 @@ class PredictionService:
         image_asset_id,
         plant_public_id=None,
         batch_public_id=None,
-        idempotency_key=None
+        idempotency_key=None,
+        crop_code=None
     ):
+        request_id = getattr(g, "request_id", "unavailable") if has_request_context() else "unavailable"
         if plant_public_id and batch_public_id:
             raise ValidationError(
-                "A prediction can belong to a plant or a crop batch, not both."
+                "A prediction can belong to a plant or a crop batch, not both.",
+                error_code="INVALID_PREDICTION_ASSOCIATION",
             )
 
         # 1. Normalize and validate idempotency key.
@@ -219,7 +308,8 @@ class PredictionService:
                 )
             except (ValueError, TypeError, AttributeError):
                 raise ValidationError(
-                    "Invalid idempotency_key."
+                    "Invalid idempotency_key.",
+                    error_code="INVALID_IDEMPOTENCY_KEY",
                 )
 
         # 2. Verify image ownership.
@@ -240,6 +330,12 @@ class PredictionService:
             user_id,
             "batch"
         )
+        
+        selected_crop = self._resolve_prediction_crop(
+            plant,
+            batch,
+            crop_code,
+        )
 
         # 4. Return previously saved result for a retry.
         if idempotency_key:
@@ -248,7 +344,8 @@ class PredictionService:
                 idempotency_key,
                 image_asset,
                 plant,
-                batch
+                batch,
+                selected_crop
             )
 
             if existing_result is not None:
@@ -278,32 +375,114 @@ class PredictionService:
                 temp_path = Path(temp_file.name)
 
             # 6. Run existing MobileNetV2 inference.
-            predictor = self.predictor
-            result = predictor.predict(temp_path)
+            try:
+                predictor = self.predictor
+                result = predictor.predict(
+                    temp_path,
+                    crop_code=selected_crop.code,
+                )
+            except Exception as error:
+                logger.exception("Model inference failed stage=model_inference request_id=%s user_id=%s", request_id, user_id)
+                raise AppError(
+                    "We couldn't analyze this image right now. Please try again.",
+                    status_code=503,
+                    error_code="PREDICTION_FAILED",
+                ) from error
 
-            if not result["success"]:
+            if not isinstance(result, dict) or result.get("success") is not True:
                 raise ValidationError(
-                    "Image failed AI prediction quality checks."
+                    "Please select a clearer leaf image with sufficient lighting.",
+                    status_code=422,
+                    error_code="IMAGE_QUALITY_REJECTED",
+                )
+
+            confidence = result.get("confidence")
+            top_predictions = result.get("top_predictions")
+            if (
+                not isinstance(result.get("crop"), str)
+                or not result["crop"].strip()
+                or not isinstance(result.get("disease"), str)
+                or not result["disease"].strip()
+                or isinstance(confidence, bool)
+                or not isinstance(confidence, (int, float))
+                or not math.isfinite(confidence)
+                or not 0 <= confidence <= 100
+                or not isinstance(top_predictions, list)
+                or not top_predictions
+                or any(
+                    not isinstance(item, dict)
+                    or not isinstance(item.get("crop"), str)
+                    or not isinstance(item.get("disease"), str)
+                    or not isinstance(item.get("class"), str)
+                    or isinstance(item.get("confidence"), bool)
+                    or not isinstance(item.get("confidence"), (int, float))
+                    or not math.isfinite(item["confidence"])
+                    or not 0 <= item["confidence"] <= 100
+                    for item in top_predictions
+                )
+                or not isinstance(result.get("quality"), dict)
+                or result["quality"].get("valid") is not True
+                or not isinstance(predictor.model_version, str)
+                or not predictor.model_version
+            ):
+                logger.error("Model returned malformed result stage=model_inference request_id=%s", request_id)
+                raise AppError(
+                    "We couldn't analyze this image right now. Please try again.",
+                    status_code=503,
+                    error_code="PREDICTION_FAILED",
+                )
+                
+            crop_probabilities = result.get("crop_probabilities")
+
+            if (
+                not isinstance(crop_probabilities, dict)
+                or set(crop_probabilities.keys()) != set(predictor.crop_to_indices.keys())
+                or any(
+                    isinstance(score, bool)
+                    or not isinstance(score, (int, float))
+                    or not math.isfinite(score)
+                    or not 0 <= score <= 100
+                    for score in crop_probabilities.values()
+                )
+            ):
+                logger.error(
+                    "Invalid crop probabilities stage=model_inference request_id=%s",
+                    request_id,
+                )
+                raise AppError(
+                    "We couldn't analyze this image right now. Please try again.",
+                    status_code=503,
+                    error_code="PREDICTION_FAILED",
+                )
+                            
+            # Ensure the model returned the crop selected by the user.
+            if result["crop"] != selected_crop.code:
+                logger.error(
+                    "Model returned a different crop than requested "
+                    "stage=model_inference request_id=%s user_id=%s "
+                    "requested_crop=%s returned_crop=%s",
+                    request_id,
+                    user_id,
+                    selected_crop.code,
+                    result["crop"],
+                )
+                raise AppError(
+                    "The prediction did not match the selected crop. Please try again.",
+                    status_code=503,
+                    error_code="PREDICTION_CROP_MISMATCH",
                 )
 
             model_version = predictor.model_version
 
         finally:
             if temp_path and temp_path.exists():
-                temp_path.unlink()
+                try:
+                    temp_path.unlink()
+                except OSError:
+                    logger.exception("Temporary prediction image cleanup failed stage=temp_cleanup request_id=%s", request_id)
 
         # 7. Find crop in database.
-        crop = db.session.scalar(
-            select(Crop).where(
-                Crop.code == result["crop"],
-                Crop.is_active.is_(True)
-            )
-        )
-
-        if not crop:
-            raise RuntimeError(
-                f"Crop catalog entry not found: {result['crop']}"
-            )
+        crop = selected_crop
 
         # 8. Find predicted disease in database.
         disease = db.session.scalar(
@@ -315,8 +494,11 @@ class PredictionService:
         )
 
         if not disease:
-            raise RuntimeError(
-                f"Disease catalog entry not found: {result['disease']}"
+            logger.error("Active model disease missing from catalogue stage=catalog_lookup request_id=%s crop=%s disease=%s", request_id, result["crop"], result["disease"])
+            raise AppError(
+                "The active model returned an unsupported result. Please try again later.",
+                status_code=503,
+                error_code="MODEL_CATALOG_MISMATCH",
             )
 
         # Healthy predictions have no disease_id in Prediction.
@@ -361,6 +543,7 @@ class PredictionService:
                 "confidence": result["confidence"],
                 "model_version": model_version,
                 "top_predictions": result["top_predictions"],
+                "crop_probabilities": result["crop_probabilities"],
                 "quality": result["quality"],
                 "created_at": prediction.created_at.isoformat()
             }
@@ -382,7 +565,8 @@ class PredictionService:
                     idempotency_key,
                     image_asset,
                     plant,
-                    batch
+                    batch,
+                    selected_crop,
                 )
 
                 if existing_result is not None:
@@ -392,7 +576,12 @@ class PredictionService:
 
         except Exception:
             db.session.rollback()
-            raise
+            logger.exception("Prediction persistence failed stage=prediction_persistence request_id=%s user_id=%s", request_id, user_id)
+            raise AppError(
+                "We couldn't analyze this image right now. Please try again.",
+                status_code=503,
+                error_code="PREDICTION_PERSISTENCE_FAILED",
+            )
 
     @staticmethod
     def _build_image_url(image_asset):
@@ -552,6 +741,9 @@ class PredictionService:
             "model_version": prediction.model_version,
             "top_predictions": result_data.get(
                 "top_predictions", []
+            ),
+            "crop_probabilities": result_data.get(
+                "crop_probabilities", {}
             ),
             "quality": result_data.get("quality", {}),
             "image": {

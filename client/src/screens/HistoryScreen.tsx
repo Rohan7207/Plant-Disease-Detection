@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { Observation } from '../types/demo';
 import type { AppStyles } from '../theme/appStyles';
 import { palette } from '../theme/tokens';
@@ -13,6 +13,12 @@ interface HistoryScreenProps {
   filter: 'All' | Observation['status'];
   setFilter: (value: 'All' | Observation['status']) => void;
   visibleObservations: Observation[];
+  loading: boolean;
+  error: string;
+  total: number;
+  hasNext: boolean;
+  onLoadMore: () => void;
+  onRetry: () => void;
   renderHeader: (title: string, eyebrow?: string) => ReactNode;
   renderObservation: (item: Observation, index: number) => ReactNode;
 }
@@ -25,18 +31,24 @@ export default function HistoryScreen({
   filter,
   setFilter,
   visibleObservations,
+  loading,
+  error,
+  total,
+  hasNext,
+  onLoadMore,
+  onRetry,
   renderHeader,
   renderObservation,
 }: HistoryScreenProps) {
   return (
     <>
-      {renderHeader(t('historyTitle'), 'YOUR CHECK-INS')}
-      <Text style={styles.welcomeNote}>A helpful little timeline of observations.</Text>
+      {renderHeader(t('historyTitle'), t('recentPredictions').toLocaleUpperCase())}
+      <Text style={styles.welcomeNote}>{t('historySubtitle')}</Text>
       <View style={styles.historyBanner}>
         <Text style={styles.historyBannerIcon}>📒</Text>
         <View>
-          <Text style={styles.historyBannerTitle}>Every check-in counts</Text>
-          <Text style={styles.historyBannerText}>New demo scans appear here instantly.</Text>
+          <Text style={styles.historyBannerTitle}>{t('historyTitle')}</Text>
+          <Text style={styles.historyBannerText}>{total} {t('predictionRecords')}</Text>
         </View>
       </View>
       <TextInput
@@ -63,13 +75,16 @@ export default function HistoryScreen({
           </Pressable>
         ))}
       </ScrollView>
-      <Text style={styles.timelineHeading}>RECENT</Text>
+      <Text style={styles.timelineHeading}>{t('recentPredictions').toLocaleUpperCase()}</Text>
+      {error ? <View><Text accessibilityRole="alert" style={styles.persistenceWarning}>{error}</Text><Pressable accessibilityRole="button" onPress={onRetry}><Text style={styles.secondaryButtonLabel}>{t('retry')}</Text></Pressable></View> : null}
+      {loading && visibleObservations.length === 0 ? <ActivityIndicator accessibilityLabel={t('loading')} color="#1D503D" /> : null}
       <View style={styles.surfaceCard}>
         {visibleObservations.map(renderObservation)}
       </View>
-      {visibleObservations.length === 0 ? <EmptyState message={t('emptyHistory')} /> : null}
+      {visibleObservations.length === 0 && !loading ? <EmptyState message={t('noPredictions')} /> : null}
+      {hasNext ? <Pressable accessibilityRole="button" disabled={loading} style={styles.secondaryButton} onPress={onLoadMore}><Text style={styles.secondaryButtonLabel}>{loading ? t('loading') : t('loadMore')}</Text></Pressable> : null}
       <Text style={styles.historyFootnote}>
-        Your demo history is saved locally on this device and is visible only to this account.
+        {t('historyPrivacy')}
       </Text>
     </>
   );

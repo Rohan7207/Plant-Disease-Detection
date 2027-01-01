@@ -23,13 +23,13 @@ export default function BatchesScreen({
 }: BatchesScreenProps) {
   return (
     <>
-      {renderHeader(t('allBatches'), 'GROWING SEASON')}
-      <Text style={styles.welcomeNote}>A simple overview of what’s growing and where.</Text>
+      {renderHeader(t('allBatches'), t('growingSeason').toLocaleUpperCase())}
+      <Text style={styles.welcomeNote}>{t('batchListSubtitle')}</Text>
       <View style={styles.batchSeasonCard}>
         <Text style={styles.batchSeasonIcon}>🌤️</Text>
         <View style={styles.batchSeasonCopy}>
-          <Text style={styles.batchSeasonTitle}>A season of good growth</Text>
-          <Text style={styles.batchSeasonText}>{batches.length} sample batches · local demo data</Text>
+          <Text style={styles.batchSeasonTitle}>{t('growingSeason')}</Text>
+          <Text style={styles.batchSeasonText}>{batches.length} {t('batchRecords')}</Text>
         </View>
       </View>
       <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={onAddBatch}>
@@ -37,11 +37,11 @@ export default function BatchesScreen({
       </Pressable>
       {batches.map(renderBatchCard)}
       {batches.length === 0 ? (
-        <EmptyState message="No crop batches yet. Add a batch to get started." />
+        <EmptyState message={t('emptyBatches')} />
       ) : null}
       <View style={styles.noteCard}>
-        <Text style={styles.noteCardTitle}>Keep an eye on the details</Text>
-        <Text style={styles.detailText}>Tap a batch for its crop, area, planting date and current stage.</Text>
+        <Text style={styles.noteCardTitle}>{t('batchInfoTitle')}</Text>
+        <Text style={styles.detailText}>{t('batchInfoSubtitle')}</Text>
       </View>
     </>
   );

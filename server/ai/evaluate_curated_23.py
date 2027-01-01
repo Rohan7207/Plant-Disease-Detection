@@ -1,4 +1,4 @@
-import csv
+﻿import csv
 from collections import Counter
 from pathlib import Path
 
@@ -14,19 +14,19 @@ try:
     from .dataset import PROJECT_ROOT, PlantDiseaseDataset, eval_transform
     from .model import PlantDiseaseModel
 except ImportError:
-    # Support direct execution: python server/ai/evaluate_demo_23.py
+    # Support direct execution: python server/ai/evaluate_curated_23.py
     from dataset import PROJECT_ROOT, PlantDiseaseDataset, eval_transform
     from model import PlantDiseaseModel
 
 
 CHECKPOINT_PATH = (
-    PROJECT_ROOT / "server" / "ai" / "mobilenetv2_demo_23_best.pth"
+    PROJECT_ROOT / "server" / "ai" / "mobilenetv2_curated_23_best.pth"
 )
 CLASSIFICATION_REPORT_PATH = (
-    PROJECT_ROOT / "datasets" / "metadata" / "demo_23_test_classification_report.csv"
+    PROJECT_ROOT / "datasets" / "metadata" / "curated_23_test_classification_report.csv"
 )
 CONFUSION_MATRIX_PATH = (
-    PROJECT_ROOT / "datasets" / "metadata" / "demo_23_test_confusion_matrix.csv"
+    PROJECT_ROOT / "datasets" / "metadata" / "curated_23_test_confusion_matrix.csv"
 )
 
 NUM_CLASSES = 23

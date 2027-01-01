@@ -4,6 +4,8 @@ import {
   savePreferredLanguage,
 } from '../storage/userDataStore';
 import { translations } from '../i18n/translations';
+import { apiGet, setSessionExpiredHandler } from '../api/client';
+import { loadTokens } from '../auth/tokenStore';
 import type { DemoUser, LanguageCode } from '../types/demo';
 
 export type AuthScreen = 'welcome' | 'login' | 'signup';
@@ -47,20 +49,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [persistenceError, setPersistenceError] = useState('');
   const t = useCallback((key: string) => translations[language][key] ?? key, [language]);
 
+  useEffect(() => setSessionExpiredHandler(() => {
+    setCurrentUser(null);
+    setAuthScreen('login');
+    setAuthError(translations[language].sessionExpired);
+  }), [language]);
+
   useEffect(() => {
     let active = true;
-    void loadPreferredLanguage()
-      .then((savedLanguage) => {
+    void (async () => {
+      try {
+        const savedLanguage = await loadPreferredLanguage();
         if (active) setLanguage(savedLanguage);
-      })
-      .catch((error: unknown) => {
+        const tokens = await loadTokens();
+        if (!tokens) return;
+        const response = await apiGet<{ user: {
+          public_id: string;
+          full_name: string;
+          email: string;
+          preferred_language: LanguageCode;
+        } }>('/api/auth/me');
+        if (active) {
+          setCurrentUser({
+            id: response.user.public_id,
+            fullName: response.user.full_name,
+            email: response.user.email,
+            language: savedLanguage,
+            createdAt: '',
+          });
+        }
+      } catch (error) {
         if (active) {
           setAuthError(error instanceof Error ? error.message : translations.en.accountStorageError);
         }
-      })
-      .finally(() => {
+      } finally {
         if (active) setIsAppReady(true);
-      });
+      }
+    })();
 
     return () => {
       active = false;
@@ -72,11 +97,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError('');
     if (currentUser) {
       setCurrentUser((user) => user ? { ...user, language: code } : user);
-    } else {
-      void savePreferredLanguage(code).catch((error: unknown) => {
-        setAuthError(error instanceof Error ? error.message : translations[code].accountStorageError);
-      });
     }
+    void savePreferredLanguage(code).catch((error: unknown) => {
+      setAuthError(error instanceof Error ? error.message : translations[code].accountStorageError);
+    });
   }, [currentUser]);
 
   const value = useMemo<AuthContextValue>(() => ({

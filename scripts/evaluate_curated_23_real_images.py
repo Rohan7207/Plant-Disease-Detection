@@ -1,4 +1,4 @@
-import argparse
+﻿import argparse
 import csv
 import hashlib
 import json
@@ -21,16 +21,16 @@ import torch
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_IMAGE_ROOT = PROJECT_ROOT / "model_real_image_test"
 CHECKPOINT_PATH = (
-    PROJECT_ROOT / "server" / "ai" / "mobilenetv2_demo_23_best.pth"
+    PROJECT_ROOT / "server" / "ai" / "mobilenetv2_curated_23_best.pth"
 )
-CLASS_LIST_PATH = PROJECT_ROOT / "datasets" / "metadata" / "demo_23_classes.json"
+CLASS_LIST_PATH = PROJECT_ROOT / "datasets" / "metadata" / "curated_23_classes.json"
 CROPS_CATALOG_PATH = PROJECT_ROOT / "server" / "data" / "crops.json"
 DISEASES_CATALOG_PATH = PROJECT_ROOT / "server" / "data" / "diseases.json"
 MANIFEST_PATH = PROJECT_ROOT / "datasets" / "metadata" / "master_image_manifest.csv"
 DEDUPLICATION_MANIFEST_PATH = (
     PROJECT_ROOT / "datasets" / "metadata" / "deduplication_manifest.csv"
 )
-EXPECTED_MODEL_VERSION = "mobilenetv2_demo_23_v1"
+EXPECTED_MODEL_VERSION = "mobilenetv2_curated_23_v1"
 EXPECTED_CLASS_COUNT = 23
 EXPECTED_CROP_COUNT = 8
 TARGET_IMAGES_PER_CROP = 5
@@ -102,7 +102,7 @@ def load_supported_mapping():
     class_metadata = json.loads(CLASS_LIST_PATH.read_text(encoding="utf-8"))
     if class_metadata.get("classes") != classes:
         raise EvaluationError(
-            "Checkpoint class order differs from demo_23_classes.json"
+            "Checkpoint class order differs from curated_23_classes.json"
         )
 
     try:
@@ -1005,7 +1005,7 @@ def parse_timeout(value):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description=(
-            "Evaluate independent real leaf images using the demo_23 model "
+            "Evaluate independent real leaf images using the curated_23 model "
             "through the existing Flask upload and prediction APIs."
         )
     )
@@ -1131,13 +1131,13 @@ def run(argv=None):
     for directory in invalid_directories:
         print(
             f"Invalid directory (not used): {directory['directory']} "
-            f"— {directory['reason']}"
+            f"â€” {directory['reason']}"
         )
     for record in records:
         if record["status"] not in {"PENDING", "DUPLICATE_SKIPPED"}:
             print(
                 f"[local] {record['image_file']}: {record['status']}"
-                + (f" — {record['error']}" if record["error"] else "")
+                + (f" â€” {record['error']}" if record["error"] else "")
             )
 
     if pending:
@@ -1184,11 +1184,11 @@ def run(argv=None):
                         print(
                             f"    {record['status']}"
                             + (
-                                f" — predicted {record['predicted_crop']}__"
+                                f" â€” predicted {record['predicted_crop']}__"
                                 f"{record['predicted_disease']} "
                                 f"({record['confidence']}%)"
                                 if record["predicted_crop"]
-                                else f" — {record['error']}"
+                                else f" â€” {record['error']}"
                             ),
                             flush=True,
                         )
@@ -1259,3 +1259,4 @@ def run(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(run())
+

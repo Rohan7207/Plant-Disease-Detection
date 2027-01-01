@@ -1,4 +1,4 @@
-import csv
+﻿import csv
 import copy
 import json
 import random
@@ -14,19 +14,19 @@ try:
     from .dataset import MANIFEST_PATH, PlantDiseaseDataset
     from .model import PlantDiseaseModel
 except ImportError:
-    # Support direct execution: python server/ai/train_demo_23.py
+    # Support direct execution: python server/ai/train_curated_23.py
     from dataset import MANIFEST_PATH, PlantDiseaseDataset
     from model import PlantDiseaseModel
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PHASE2_CHECKPOINT = PROJECT_ROOT / "server" / "ai" / "mobilenetv2_phase2_best.pth"
-DEMO_CHECKPOINT = PROJECT_ROOT / "server" / "ai" / "mobilenetv2_demo_23_best.pth"
-CLASS_LIST_PATH = PROJECT_ROOT / "datasets" / "metadata" / "demo_23_classes.json"
-SPLIT_COUNTS_PATH = PROJECT_ROOT / "datasets" / "metadata" / "demo_23_split_counts.csv"
-HISTORY_PATH = PROJECT_ROOT / "datasets" / "metadata" / "demo_23_training_history.csv"
+DEMO_CHECKPOINT = PROJECT_ROOT / "server" / "ai" / "mobilenetv2_curated_23_best.pth"
+CLASS_LIST_PATH = PROJECT_ROOT / "datasets" / "metadata" / "curated_23_classes.json"
+SPLIT_COUNTS_PATH = PROJECT_ROOT / "datasets" / "metadata" / "curated_23_split_counts.csv"
+HISTORY_PATH = PROJECT_ROOT / "datasets" / "metadata" / "curated_23_training_history.csv"
 VALIDATION_METRICS_PATH = (
-    PROJECT_ROOT / "datasets" / "metadata" / "demo_23_validation_metrics.csv"
+    PROJECT_ROOT / "datasets" / "metadata" / "curated_23_validation_metrics.csv"
 )
 
 NUM_CLASSES = 23
@@ -39,7 +39,7 @@ WARMUP_CLASSIFIER_LR = 0.0005
 FEATURES_LR = 0.00001
 FINETUNE_CLASSIFIER_LR = 0.0001
 DEVICE = torch.device("cpu")
-MODEL_VERSION = "mobilenetv2_demo_23_v1"
+MODEL_VERSION = "mobilenetv2_curated_23_v1"
 SEED = 42
 
 

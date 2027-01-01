@@ -1,4 +1,4 @@
-import json
+﻿import json
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,7 +15,7 @@ from server.services.prediction_service import PredictionService
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEMO_CLASSES_PATH = PROJECT_ROOT / "datasets" / "metadata" / "demo_23_classes.json"
+DEMO_CLASSES_PATH = PROJECT_ROOT / "datasets" / "metadata" / "curated_23_classes.json"
 
 
 def _variant_app(variant=None):
@@ -46,19 +46,19 @@ def test_default_selection_loads_phase2_checkpoint_and_class_order():
 
 
 def test_explicit_demo_selection_loads_23_class_checkpoint_and_order():
-    with _variant_app("demo_23").app_context():
+    with _variant_app("curated_23").app_context():
         predictor = PlantDiseasePredictor()
 
-    expected_classes = _checkpoint_classes("demo_23")
+    expected_classes = _checkpoint_classes("curated_23")
     allowlist = json.loads(DEMO_CLASSES_PATH.read_text(encoding="utf-8"))["classes"]
-    assert predictor.model_variant == "demo_23"
+    assert predictor.model_variant == "curated_23"
     assert len(predictor.classes) == 23
     assert predictor.classes == expected_classes == allowlist
-    assert predictor.model_version == "mobilenetv2_demo_23_v1"
+    assert predictor.model_version == "mobilenetv2_curated_23_v1"
 
 
 def test_unknown_model_variant_is_rejected():
-    with _variant_app("demo_230").app_context():
+    with _variant_app("curated_230").app_context():
         with pytest.raises(ValueError, match="Unknown plant disease model variant"):
             PlantDiseasePredictor()
 
@@ -112,16 +112,25 @@ def test_prediction_service_persists_and_returns_loaded_model_version(monkeypatc
         SimpleNamespace(session=fake_session),
     )
 
-    model_version = "mobilenetv2_demo_23_v1"
+    model_version = "mobilenetv2_curated_23_v1"
     fake_predictor = SimpleNamespace(
         model_version=model_version,
-        predict=lambda _image_path: {
+        crop_to_indices={"chilli": [0]},
+        predict=lambda _image_path,  crop_code=None: {
             "success": True,
             "crop": "chilli",
             "disease": "healthy_leaf",
             "confidence": 97.5,
-            "top_predictions": [],
+            "top_predictions": [{
+                "crop": "chilli",
+                "disease": "healthy_leaf",
+                "class": "chilli__healthy_leaf",
+                "confidence": 97.5,
+            }],
             "quality": {"valid": True},
+            "crop_probabilities": {
+                "chilli": 100.0,
+            },
         },
     )
     service = PredictionService()
@@ -137,7 +146,8 @@ def test_prediction_service_persists_and_returns_loaded_model_version(monkeypatc
     response = service.predict_uploaded_image(
         user_id=7,
         image_asset_id=9,
-    )
+        crop_code="chilli",
+    )   
 
     assert fake_session.added_prediction.model_version == model_version
     assert response["model_version"] == model_version
@@ -154,6 +164,7 @@ def test_prediction_service_persists_and_returns_loaded_model_version(monkeypatc
         "confidence",
         "model_version",
         "top_predictions",
+        "crop_probabilities",
         "quality",
         "created_at",
     }
@@ -182,7 +193,25 @@ def test_predictor_is_still_loaded_lazily_and_cached(monkeypatch):
 
 def test_idempotency_returns_cached_response_before_loading_predictor(monkeypatch):
     service = PredictionService()
+    
+    crop = SimpleNamespace(
+        id=11,
+        code="chilli",
+        is_active=True,
+    )
+
+    monkeypatch.setattr(
+        prediction_service_module,
+        "db",
+        SimpleNamespace(
+            session=SimpleNamespace(
+                scalar=lambda _statement: crop
+            )
+        ),
+    )
+    
     cached_response = {"success": True, "model_version": "previous-version"}
+   
     monkeypatch.setattr(service, "_get_image", lambda *_args: object())
     monkeypatch.setattr(service, "_get_parent", lambda *_args: None)
     monkeypatch.setattr(
@@ -199,6 +228,7 @@ def test_idempotency_returns_cached_response_before_loading_predictor(monkeypatc
     result = service.predict_uploaded_image(
         user_id=7,
         image_asset_id=9,
+        crop_code="chilli",
         idempotency_key=str(uuid.uuid4()),
     )
 

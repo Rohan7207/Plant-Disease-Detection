@@ -16,8 +16,9 @@ DEFAULT_MODEL_VARIANT = "phase2"
 LEGACY_MODEL_VERSION = "mobilenetv2_phase2_epoch3"
 CHECKPOINT_PATHS = {
     "phase2": PROJECT_ROOT / "server" / "ai" / "mobilenetv2_phase2_best.pth",
-    "demo_23": PROJECT_ROOT / "server" / "ai" / "mobilenetv2_demo_23_best.pth",
+    "curated_23": PROJECT_ROOT / "server" / "ai" / "mobilenetv2_curated_23_best.pth",
 }
+
 # Retain the old module constant for callers that imported the default path.
 CHECKPOINT_PATH = CHECKPOINT_PATHS[DEFAULT_MODEL_VARIANT]
 
@@ -69,12 +70,25 @@ class PlantDiseasePredictor:
             raise ValueError("Invalid model checkpoint structure")
 
         self.classes = checkpoint["classes"]
-
+        
         if not isinstance(self.classes, list) or not self.classes:
             raise ValueError("Invalid class mapping in checkpoint")
 
         if len(set(self.classes)) != len(self.classes):
             raise ValueError("Duplicate classes found in checkpoint")
+        
+        self.crop_to_indices = {}
+        
+        for index, class_name in enumerate(self.classes):
+            if "__" not in class_name:
+                raise ValueError(
+                    f"Invalid class name in checkpoint: {class_name}"
+                )
+
+            crop, disease = class_name.split("__", 1)
+
+            self.crop_to_indices.setdefault(crop, []).append(index)
+        
 
         model_version = checkpoint.get("model_version")
         if isinstance(model_version, str) and model_version.strip():
@@ -102,7 +116,8 @@ class PlantDiseasePredictor:
 
         self.transform = eval_transform
 
-    def predict(self, image_path, top_k=3):
+    
+    def predict(self, image_path, crop_code=None, top_k=3):
 
         image_path = Path(image_path)
 
@@ -122,16 +137,56 @@ class PlantDiseasePredictor:
             image = ImageOps.exif_transpose(original).convert("RGB")
             image_tensor = self.transform(image).unsqueeze(0)
 
-        top_k = max(1, min(int(top_k), len(self.classes)))
-
         with torch.inference_mode():
             logits = self.model(image_tensor.to(DEVICE))
             probabilities = F.softmax(logits, dim=1)[0]
 
-            scores, indices = torch.topk(
-                probabilities,
-                top_k
-            )
+            # Aggregate unrestricted class probabilities by crop.
+            crop_probabilities = {}
+
+            for crop, indices in self.crop_to_indices.items():
+                total_probability = probabilities[indices].sum().item()
+                crop_probabilities[crop] = round(
+                    total_probability * 100, 2
+                )
+
+            # Preserve existing crop-specific prediction behaviour.
+            if crop_code is not None:
+                if not isinstance(crop_code, str):
+                    raise ValueError("Invalid crop code.")
+
+                crop_code = crop_code.strip().lower()
+                allowed_indices = self.crop_to_indices.get(crop_code)
+
+                if not allowed_indices:
+                    raise ValueError(
+                        f"Crop {crop_code!r} is not supported by this model."
+                    )
+
+                allowed_indices = torch.tensor(
+                    allowed_indices,
+                    dtype=torch.long,
+                    device=probabilities.device
+                )
+
+                selected_probabilities = probabilities[allowed_indices]
+
+                scores, local_indices = torch.topk(
+                    selected_probabilities,
+                    min(max(1, int(top_k)), len(allowed_indices))
+                )
+
+                indices = allowed_indices[local_indices]
+
+                scores = scores / selected_probabilities.sum().clamp_min(1e-12)
+
+            else:
+                top_k = max(1, min(int(top_k), len(self.classes)))
+
+                scores, indices = torch.topk(
+                    probabilities,
+                    top_k
+                )
 
         predictions = []
 
@@ -161,5 +216,7 @@ class PlantDiseasePredictor:
             "disease": best["disease"],
             "confidence": best["confidence"],
             "top_predictions": predictions,
+            "crop_probabilities": crop_probabilities,
             "quality": quality
         }
+

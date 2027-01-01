@@ -13,27 +13,34 @@ export interface Plant {
   id: string;
   name: string;
   cropType: string;
+  cropCode?: string;
   variety: string;
+  notes?: string;
   category: PlantCategory;
   location: string;
   planted: string;
   emoji: string;
   color: string;
-  status: string;
-  water: string;
+  status?: string;
+  water?: string;
+  createdAt?: string | null;
 }
 
 export interface Batch {
   id: string;
   name: string;
   crop: string;
-  plantCount: number;
+  cropCode?: string;
+  variety?: string;
+  notes?: string;
+  plantCount: number | null;
   location: string;
   area: string;
   planted: string;
-  stage: string;
+  stage?: string;
   emoji: string;
   color: string;
+  createdAt?: string | null;
 }
 
 export interface Observation {
@@ -46,6 +53,16 @@ export interface Observation {
   confidence: number;
   emoji: string;
   imageUri?: string;
+  isHealthy?: boolean;
+  modelVersion?: string;
+  predictionId?: string;
+  topPredictions?: { crop: string; disease: string; confidence: number }[];
+  quality?: Record<string, unknown>;
+  plantId?: string | null;
+  batchId?: string | null;
+  demo?: boolean;
+  createdAt?: string;
+  activityType?: 'prediction';
 }
 
 export interface CropCatalogItem {
@@ -53,15 +70,6 @@ export interface CropCatalogItem {
   name: string;
   emoji: string;
   color: string;
-}
-
-export interface DemoPrediction {
-  crop: string;
-  disease: string;
-  confidence: number;
-  symptoms: string[];
-  affectedParts: string[];
-  management: string[];
 }
 
 export type DemoFormKind = 'plant' | 'batch';
@@ -74,10 +82,3 @@ export interface DemoUser {
   createdAt: string;
 }
 
-export interface PersistedUserData {
-  user: DemoUser;
-  plants: Plant[];
-  batches: Batch[];
-  observations: Observation[];
-  remindersEnabled: boolean;
-}

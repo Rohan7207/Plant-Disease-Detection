@@ -14,7 +14,7 @@ export default function PlantCard({ plant, compact = false, styles, t, onPress }
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${plant.name}, ${plant.status}`}
+      accessibilityLabel={`${plant.name}, ${plant.cropType}`}
       style={[styles.plantCard, compact && styles.plantCardCompact]}
       onPress={() => onPress(plant)}
     >
@@ -28,9 +28,7 @@ export default function PlantCard({ plant, compact = false, styles, t, onPress }
         <Text style={styles.timeText}>{t('planted')}: {plant.planted}</Text>
         <View style={styles.statusRow}>
           <View style={[styles.statusDot, plant.status === 'Needs attention' && styles.statusDotWarning]} />
-          <Text style={[styles.statusText, plant.status === 'Needs attention' && styles.statusTextWarning]} numberOfLines={1}>
-            {plant.status} · DEMO
-          </Text>
+          <Text style={styles.statusText} numberOfLines={1}>{t('active')}</Text>
         </View>
       </View>
       <Text style={styles.chevron}>›</Text>

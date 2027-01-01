@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { cropCatalog as sampleCropCatalog } from '../data/demoData';
 import { fetchCropCatalog, getApiBaseUrl } from '../api/client';
 import type { CropCatalogItem } from '../types/demo';
 
-export type CropCatalogStatus = 'demo' | 'loading' | 'live' | 'error';
+export type CropCatalogStatus = 'loading' | 'live' | 'error';
 
 const REQUEST_TIMEOUT_MS = 12_000;
 
@@ -59,7 +58,7 @@ export function useCropCatalog(accountId: string | null) {
           accountId,
           baseUrl,
           requestId: retryCount,
-          catalog: sampleCropCatalog,
+          catalog: [],
           error: requestTimedOut
             ? 'The PlantCare API request timed out. Please try again.'
             : cause instanceof Error
@@ -81,16 +80,16 @@ export function useCropCatalog(accountId: string | null) {
     && requestResult.requestId === retryCount
     ? requestResult
     : null;
-  const status: CropCatalogStatus = !accountId || (!baseUrl && !configurationError)
-    ? 'demo'
-    : configurationError
+  const status: CropCatalogStatus = configurationError
       ? 'error'
+      : !accountId || (!baseUrl && !configurationError)
+        ? 'loading'
       : currentResult
         ? currentResult.error ? 'error' : 'live'
         : 'loading';
 
   return {
-    catalog: status === 'live' ? currentResult?.catalog ?? sampleCropCatalog : sampleCropCatalog,
+    catalog: status === 'live' ? currentResult?.catalog ?? [] : [],
     status,
     error: configurationError || currentResult?.error || '',
     retry: () => setRetryCount((count) => count + 1),

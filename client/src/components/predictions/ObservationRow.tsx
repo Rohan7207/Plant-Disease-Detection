@@ -6,14 +6,15 @@ interface ObservationRowProps {
   observation: Observation;
   index: number;
   styles: AppStyles;
+  t: (key: string) => string;
   onPress: (observation: Observation) => void;
 }
 
-export default function ObservationRow({ observation, index, styles, onPress }: ObservationRowProps) {
+export default function ObservationRow({ observation, index, styles, t, onPress }: ObservationRowProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${observation.crop}, ${observation.disease}, demo result`}
+      accessibilityLabel={`${observation.crop}, ${observation.disease}, ${observation.confidence.toFixed(1)}%`}
       style={styles.observationRow}
       onPress={() => onPress(observation)}
     >
@@ -30,7 +31,7 @@ export default function ObservationRow({ observation, index, styles, onPress }: 
           <View style={[styles.miniStatusDot, observation.status === 'Needs attention' && styles.statusDotWarning]} />
         </View>
         <Text style={styles.mutedText} numberOfLines={1}>{observation.disease}</Text>
-        <Text style={styles.timeText}>{observation.time} · DEMO {observation.confidence}%</Text>
+        <Text style={styles.timeText}>{observation.time} · {observation.confidence.toFixed(1)}% {t('confidence')}</Text>
       </View>
       <Text style={styles.chevron}>›</Text>
     </Pressable>

@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import type { AppStyles } from '../../theme/appStyles';
-import type { DemoFormKind } from '../../types/demo';
+import type { CropCatalogItem, DemoFormKind } from '../../types/demo';
 import { palette } from '../../theme/tokens';
 
 export type DemoFormValues = {
@@ -19,6 +19,9 @@ export type DemoFormValues = {
   planted: string;
   plantCount: string;
   area: string;
+  areaUnit: string;
+  variety: string;
+  notes: string;
 };
 
 interface DemoItemModalProps {
@@ -28,6 +31,7 @@ interface DemoItemModalProps {
   editingPlantId: string | null;
   editingBatchId: string | null;
   formValues: DemoFormValues;
+  cropCatalog: CropCatalogItem[];
   setFormValues: (update: (current: DemoFormValues) => DemoFormValues) => void;
   onClose: () => void;
   onSave: () => void;
@@ -40,6 +44,7 @@ export default function DemoItemModal({
   editingPlantId,
   editingBatchId,
   formValues,
+  cropCatalog,
   setFormValues,
   onClose,
   onSave,
@@ -47,18 +52,23 @@ export default function DemoItemModal({
   const formFields: { key: keyof DemoFormValues; label: string; placeholder: string }[] =
     formKind === 'plant'
       ? [
-        { key: 'name', label: t('plantName'), placeholder: 'e.g. Balcony tomato' },
-        { key: 'crop', label: t('cropType'), placeholder: 'e.g. Tomato' },
-        { key: 'location', label: t('location'), placeholder: 'e.g. Balcony' },
-        { key: 'planted', label: t('planted'), placeholder: 'e.g. Today' },
+        { key: 'name', label: t('plantName'), placeholder: t('plantName') },
+        { key: 'crop', label: t('cropType'), placeholder: t('cropType') },
+        { key: 'variety', label: t('variety'), placeholder: t('variety') },
+        { key: 'location', label: t('location'), placeholder: t('location') },
+        { key: 'planted', label: t('planted'), placeholder: 'YYYY-MM-DD' },
+        { key: 'notes', label: t('notes'), placeholder: t('notes') },
       ]
       : [
-        { key: 'name', label: t('batchName'), placeholder: 'e.g. East garden' },
-        { key: 'crop', label: t('crop'), placeholder: 'e.g. Tomato' },
-        { key: 'plantCount', label: t('plantCount'), placeholder: 'e.g. 24' },
-        { key: 'location', label: t('location'), placeholder: 'e.g. North plot' },
-        { key: 'planted', label: t('planted'), placeholder: 'e.g. Today' },
-        { key: 'area', label: t('growingArea'), placeholder: 'e.g. 0.3 acre' },
+        { key: 'name', label: t('batchName'), placeholder: t('batchName') },
+        { key: 'crop', label: t('crop'), placeholder: t('crop') },
+        { key: 'variety', label: t('variety'), placeholder: t('variety') },
+        { key: 'plantCount', label: t('plantCount'), placeholder: t('plantCount') },
+        { key: 'location', label: t('location'), placeholder: t('location') },
+        { key: 'planted', label: t('planted'), placeholder: 'YYYY-MM-DD' },
+        { key: 'area', label: t('growingArea'), placeholder: t('growingArea') },
+        { key: 'areaUnit', label: t('areaUnit'), placeholder: t('areaUnit') },
+        { key: 'notes', label: t('notes'), placeholder: t('notes') },
       ];
 
   return (
@@ -79,13 +89,17 @@ export default function DemoItemModal({
               : editingBatchId ? t('editBatch') : t('addBatch')}
           </Text>
           <Text style={styles.formCaption}>
-            Demo changes are saved locally to this account on this device.
+            {t('formCaption')}
           </Text>
           <ScrollView style={styles.formScroll} keyboardShouldPersistTaps="handled">
             {formFields.map((field) => (
               <View key={field.key} style={styles.formField}>
                 <Text style={styles.formLabel}>{field.label}</Text>
-                <TextInput
+                {field.key === 'crop' ? (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+                    {cropCatalog.map((crop) => <Pressable key={crop.id} accessibilityRole="button" accessibilityState={{ selected: formValues.crop === crop.name || formValues.crop === crop.id }} style={[styles.filterChip, (formValues.crop === crop.name || formValues.crop === crop.id) && styles.filterChipActive]} onPress={() => setFormValues((current) => ({ ...current, crop: crop.name }))}><Text style={styles.filterChipText}>{crop.name}</Text></Pressable>)}
+                  </ScrollView>
+                ) : <TextInput
                   accessibilityLabel={field.label}
                   style={styles.formInput}
                   value={formValues[field.key]}
@@ -93,8 +107,9 @@ export default function DemoItemModal({
                   placeholder={field.placeholder}
                   placeholderTextColor={palette.muted}
                   keyboardType={field.key === 'plantCount' ? 'number-pad' : 'default'}
+                  multiline={field.key === 'notes'}
                   autoCapitalize={field.key === 'plantCount' ? 'none' : 'sentences'}
-                />
+                />}
               </View>
             ))}
             <View style={styles.formActions}>

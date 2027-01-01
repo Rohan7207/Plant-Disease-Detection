@@ -10,8 +10,6 @@ interface ProfileScreenProps {
   user: DemoUser;
   language: LanguageCode;
   languageOptions: typeof languageOptions;
-  remindersEnabled: boolean;
-  setRemindersEnabled: (update: (enabled: boolean) => boolean) => void;
   onChooseLanguage: (language: LanguageCode) => void;
   onLogout: () => void;
   renderHeader: (title: string, eyebrow?: string) => ReactNode;
@@ -23,41 +21,20 @@ export default function ProfileScreen({
   user,
   language,
   languageOptions: languages,
-  remindersEnabled,
-  setRemindersEnabled,
   onChooseLanguage,
   onLogout,
   renderHeader,
 }: ProfileScreenProps) {
   return (
     <>
-      {renderHeader(t('profileTitle'), 'GARDEN KEEPER')}
+      {renderHeader(t('profileTitle'), t('account').toLocaleUpperCase())}
       <View style={styles.profileCard}>
         <View style={styles.profileAvatar}>
           <Text style={styles.profileAvatarText}>{user.fullName.trim().charAt(0).toLocaleUpperCase() || 'P'}</Text>
         </View>
         <Text style={styles.profileName}>{user.fullName}</Text>
         <Text style={styles.profileLocation}>{user.email} · {t('demoAccount')}</Text>
-        <View style={styles.memberPill}><Text style={styles.memberPillText}>🌿  Plant lover</Text></View>
-      </View>
-      <View style={styles.settingsSection}>
-        <Text style={styles.sectionTitle}>{t('settings')}</Text>
-        <View style={styles.settingRow}>
-          <View style={styles.settingIcon}><Text style={styles.settingIconText}>◉</Text></View>
-          <View style={styles.settingCopy}>
-            <Text style={styles.settingTitle}>{t('careReminders')}</Text>
-            <Text style={styles.mutedText}>{t('reminderSub')}</Text>
-          </View>
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityState={{ checked: remindersEnabled }}
-            accessibilityLabel={t('careReminders')}
-            style={[styles.toggle, remindersEnabled && styles.toggleOn]}
-            onPress={() => setRemindersEnabled((enabled) => !enabled)}
-          >
-            <View style={[styles.toggleKnob, remindersEnabled && styles.toggleKnobOn]} />
-          </Pressable>
-        </View>
+        <View style={styles.memberPill}><Text style={styles.memberPillText}>🌿  {t('plantLover')}</Text></View>
       </View>
       <View style={styles.settingsSection}>
         <View style={styles.settingSectionHeading}>
@@ -85,8 +62,8 @@ export default function ProfileScreen({
       <View style={styles.aboutCard}>
         <Text style={styles.aboutLeaf}>🌱</Text>
         <View style={styles.aboutCopy}>
-          <Text style={styles.aboutTitle}>Plant Disease Detection</Text>
-          <Text style={styles.mutedText}>A friendly plant-care demo · Version 1.0</Text>
+          <Text style={styles.aboutTitle}>{t('brand')}</Text>
+          <Text style={styles.mutedText}>{t('accountFooter')}</Text>
         </View>
       </View>
       <Pressable

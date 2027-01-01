@@ -24,18 +24,14 @@ export default function PlantDetailScreen({
 }: PlantDetailScreenProps) {
   return (
     <>
-      {renderHeader(t('plantDetails'), 'YOUR GARDEN')}
+      {renderHeader(t('plantDetails'), t('yourGarden').toLocaleUpperCase())}
       <View style={[styles.detailHero, { backgroundColor: plant.color }]}>
         <Text style={styles.detailHeroEmoji}>{plant.emoji}</Text>
         <Text style={styles.detailHeroName}>{plant.name}</Text>
-        <Text style={styles.detailHeroCaption}>{plant.cropType} · {plant.variety}</Text>
-        <View style={styles.detailStatusPill}>
-          <View style={[styles.statusDot, plant.status === 'Needs attention' && styles.statusDotWarning]} />
-          <Text style={styles.detailStatusText}>{plant.status}</Text>
-        </View>
+        <Text style={styles.detailHeroCaption}>{plant.cropType}{plant.variety ? ` · ${plant.variety}` : ''}</Text>
       </View>
       <View style={styles.detailCard}>
-        <Text style={styles.detailTitle}>Plant overview · demo</Text>
+        <Text style={styles.detailTitle}>{t('plantDetails')}</Text>
         <View style={styles.batchInfoRow}>
           <Text style={styles.batchInfoLabel}>{t('location')}</Text>
           <Text style={styles.batchInfoValue}>{plant.location}</Text>
@@ -45,29 +41,7 @@ export default function PlantDetailScreen({
           <Text style={styles.batchInfoValue}>{plant.planted}</Text>
         </View>
       </View>
-      <View style={styles.detailCard}>
-        <Text style={styles.detailTitle}>Care rhythm</Text>
-        <View style={styles.careRow}>
-          <Text style={styles.careIcon}>💧</Text>
-          <View>
-            <Text style={styles.careTitle}>{t('watering')}</Text>
-            <Text style={styles.detailText}>{plant.water}</Text>
-          </View>
-        </View>
-        <View style={styles.careRow}>
-          <Text style={styles.careIcon}>☀️</Text>
-          <View>
-            <Text style={styles.careTitle}>{t('light')}</Text>
-            <Text style={styles.detailText}>Bright, indirect sunlight</Text>
-          </View>
-        </View>
-      </View>
-      <View style={styles.detailCard}>
-        <Text style={styles.detailTitle}>A small reminder</Text>
-        <Text style={styles.detailText}>
-          Check the underside of leaves when you water. A quick look can help you notice changes early.
-        </Text>
-      </View>
+      {plant.notes ? <View style={styles.detailCard}><Text style={styles.detailTitle}>{t('notes')}</Text><Text style={styles.detailText}>{plant.notes}</Text></View> : null}
       <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={onEdit}>
         <Text style={styles.secondaryButtonLabel}>{t('editPlant')}</Text>
       </Pressable>

@@ -4,9 +4,12 @@ import AppButton from '../components/common/AppButton';
 import EmptyState from '../components/common/EmptyState';
 import RecentPredictions from '../components/dashboard/RecentPredictions';
 import SummaryCard from '../components/dashboard/SummaryCard';
+import type { ApiDashboard } from '../api/resources';
+import type { DashboardPeriod } from '../hooks/useAnalyticsDashboard';
 import type { CropCatalogStatus } from '../hooks/useCropCatalog';
-import type { CropCatalogItem, Observation, Plant, Screen } from '../types/demo';
+import type { CropCatalogItem, Observation, Plant, Screen, Batch } from '../types/demo';
 import type { AppStyles } from '../theme/appStyles';
+import RecentActivity from '../components/dashboard/RecentActivity';
 
 interface HomeScreenProps {
   styles: AppStyles;
@@ -14,6 +17,12 @@ interface HomeScreenProps {
   userName: string;
   plants: Plant[];
   observations: Observation[];
+  dashboard: ApiDashboard | null;
+  dashboardLoading: boolean;
+  dashboardError: string;
+  dashboardPeriod: DashboardPeriod;
+  setDashboardPeriod: (period: DashboardPeriod) => void;
+  onRetryDashboard: () => void;
   cropCatalog: CropCatalogItem[];
   cropCatalogStatus: CropCatalogStatus;
   cropCatalogError: string;
@@ -23,6 +32,9 @@ interface HomeScreenProps {
   renderObservation: (item: Observation, index: number) => ReactNode;
   onNavigate: (screen: Screen) => void;
   onOpenPlant: (plant: Plant) => void;
+  batches: Batch[];
+  onOpenBatch: (batch: Batch) => void;
+  onOpenObservation: (observation: Observation) => void;
 }
 
 export default function HomeScreen({
@@ -31,6 +43,12 @@ export default function HomeScreen({
   userName,
   plants,
   observations,
+  dashboard,
+  dashboardLoading,
+  dashboardError,
+  dashboardPeriod,
+  setDashboardPeriod,
+  onRetryDashboard,
   cropCatalog,
   cropCatalogStatus,
   cropCatalogError,
@@ -40,14 +58,17 @@ export default function HomeScreen({
   renderObservation,
   onNavigate,
   onOpenPlant,
+  batches,
+  onOpenBatch,
+  onOpenObservation,
 }: HomeScreenProps) {
   return (
     <>
-      {renderHeader(`${t('welcomePrefix')}, ${userName}`, '🌿  PLANT DISEASE DETECTION · DEMO')}
+      {renderHeader(`${t('welcomePrefix')}, ${userName}`, `🌿  ${t('appEyebrow')}`)}
       <Text style={styles.welcomeNote}>{t('welcomeSub')}</Text>
       <View style={styles.heroCard}>
         <View style={styles.heroTextBlock}>
-          <Text style={styles.heroKicker}>A HEALTHIER GARDEN STARTS HERE</Text>
+          <Text style={styles.heroKicker}>{t('heroKicker').toLocaleUpperCase()}</Text>
           <Text style={styles.heroTitle}>{t('heroTitle')}</Text>
           <Text style={styles.heroSubtitle}>{t('heroSubtitle')}</Text>
           <AppButton accessibilityRole="button" style={styles.heroButton} onPress={() => onNavigate('scanner')}>
@@ -68,22 +89,42 @@ export default function HomeScreen({
         <View style={styles.gardenHeader}>
           <View>
             <Text style={styles.gardenTitle}>{t('garden')}</Text>
-            <Text style={styles.gardenCaption}>DEMO INFORMATION · Sample garden overview</Text>
+            <Text style={styles.gardenCaption}>{t('liveAccountData')}</Text>
           </View>
           <View style={styles.gardenIcon}><Text style={styles.gardenIconText}>🌱</Text></View>
         </View>
         <View style={styles.statsRow}>
-          <SummaryCard value={plants.length} label={t('myPlants')} />
+          <SummaryCard value={dashboard?.summary.active_plants ?? plants.length} label={t('myPlants')} />
           <View style={styles.statDivider} />
-          <SummaryCard value={observations.length} label={t('demoScans')} />
+          <SummaryCard value={dashboard?.summary.total_scans ?? 0} label={t('totalPredictions')} />
           <View style={styles.statDivider} />
-          <SummaryCard
-            value={plants.filter((plant) => plant.status === 'Looking healthy' || plant.status === 'Growing well').length}
-            label={t('healthyPlants')}
-          />
+          <SummaryCard value={dashboard?.summary.active_batches ?? 0} label={t('batches')} />
           <View style={styles.statDivider} />
-          <SummaryCard value={observations.length} label={t('observations')} />
+          <SummaryCard value={dashboard?.summary.healthy_scans ?? 0} label={t('healthyPredictions')} />
         </View>
+      </View>
+
+      <View style={styles.sectionSpace}>
+        {renderSectionHeading(t('dashboardPeriod'))}
+        <View style={styles.filterRow}>
+          {(['7d', '30d', 'all'] as const).map((period) => <Pressable key={period} accessibilityRole="button" accessibilityState={{ selected: dashboardPeriod === period }} style={[styles.filterChip, dashboardPeriod === period && styles.filterChipActive]} onPress={() => setDashboardPeriod(period)}><Text style={[styles.filterChipText, dashboardPeriod === period && styles.filterChipTextActive]}>{t(period === '7d' ? 'last7Days' : period === '30d' ? 'last30Days' : 'allTime')}</Text></Pressable>)}
+        </View>
+        {dashboardError ? <Pressable accessibilityRole="button" onPress={onRetryDashboard}><Text accessibilityRole="alert" style={styles.persistenceWarning}>{dashboardError} · {t('retry')}</Text></Pressable> : null}
+        {dashboardLoading ? <Text style={styles.mutedText}>{t('loadingDashboard')}</Text> : null}
+        {dashboard ? <View style={styles.detailCard}>
+          <Text style={styles.detailTitle}>{t('scanTrends')}</Text>
+          {dashboard.scan_trends.slice(-7).map((point) => <View key={point.date} style={styles.batchInfoRow}><Text style={styles.batchInfoLabel}>{point.date}</Text><Text style={styles.batchInfoValue}>{point.total_scans}</Text></View>)}
+          {dashboard.scan_trends.length === 0 ? <Text style={styles.detailText}>{t('noPredictions')}</Text> : null}
+          <Text style={styles.detailTitle}>{t('healthDistribution')}</Text>
+          <View style={styles.batchInfoRow}><Text style={styles.batchInfoLabel}>{t('healthyPredictions')}</Text><Text style={styles.batchInfoValue}>{dashboard.health_distribution.healthy}</Text></View>
+          <View style={styles.batchInfoRow}><Text style={styles.batchInfoLabel}>{t('diseasedPredictions')}</Text><Text style={styles.batchInfoValue}>{dashboard.health_distribution.diseased}</Text></View>
+          <Text style={styles.detailTitle}>{t('cropDistribution')}</Text>
+          {dashboard.crop_statistics.slice(0, 5).map((crop) => <View key={crop.crop_code} style={styles.batchInfoRow}><Text style={styles.batchInfoLabel}>{crop.crop_name}</Text><Text style={styles.batchInfoValue}>{crop.total_scans}</Text></View>)}
+          {dashboard.crop_statistics.length === 0 ? <Text style={styles.detailText}>{t('noPredictions')}</Text> : null}
+          <Text style={styles.detailTitle}>{t('diseaseDistribution')}</Text>
+          {dashboard.disease_statistics.slice(0, 5).map((disease) => <View key={`${disease.crop_name}-${disease.disease_code}`} style={styles.batchInfoRow}><Text style={styles.batchInfoLabel}>{disease.disease_name}</Text><Text style={styles.batchInfoValue}>{disease.total_scans}</Text></View>)}
+          {dashboard.disease_statistics.length === 0 ? <Text style={styles.detailText}>{t('noPredictions')}</Text> : null}
+        </View> : null}
       </View>
 
       <View style={styles.sectionSpace}>
@@ -137,6 +178,20 @@ export default function HomeScreen({
       </View>
 
       <View style={styles.sectionSpace}>
+  {renderSectionHeading(t('recentActivity'))}
+  <RecentActivity
+    plants={plants}
+    batches={batches}
+    observations={observations}
+    styles={styles}
+    t={t}
+    onOpenPlant={onOpenPlant}
+    onOpenBatch={onOpenBatch}
+    onOpenObservation={onOpenObservation}
+  />
+</View>
+
+      <View style={styles.sectionSpace}>
         {renderSectionHeading(t('exploreCrops'))}
         <Text style={styles.catalogDisclaimer}>
           {t(cropCatalogStatus === 'live'
@@ -167,7 +222,7 @@ export default function HomeScreen({
                 <Text style={styles.cropEmoji}>{crop.emoji}</Text>
               </View>
               <Text style={styles.cropName}>{crop.name}</Text>
-              <Text style={styles.cropSample}>{cropCatalogStatus === 'live' ? 'LIVE' : 'SAMPLE'}</Text>
+              <Text style={styles.cropSample}>{t('live')}</Text>
             </View>
           ))}
         </ScrollView>
@@ -176,11 +231,13 @@ export default function HomeScreen({
         ) : null}
       </View>
 
+      
+
       <Pressable style={styles.batchShortcut} onPress={() => onNavigate('batches')} accessibilityRole="button">
         <View style={styles.batchShortcutIcon}><Text style={styles.gardenIconText}>🌾</Text></View>
         <View style={styles.batchShortcutCopy}>
           <Text style={styles.plantName}>{t('batches')}</Text>
-          <Text style={styles.mutedText}>Keep every growing season in view</Text>
+          <Text style={styles.mutedText}>{t('keepGrowingSeasons')}</Text>
         </View>
         <Text style={styles.chevron}>›</Text>
       </Pressable>

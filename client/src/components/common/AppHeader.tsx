@@ -1,4 +1,4 @@
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { palette, radii, spacing } from '../../theme/tokens';
 
 interface AppHeaderProps {
@@ -9,8 +9,6 @@ interface AppHeaderProps {
   userInitial: string;
   onBack?: () => void;
   onProfile: () => void;
-  notificationTitle: string;
-  notificationMessage: string;
 }
 
 export default function AppHeader({
@@ -21,8 +19,6 @@ export default function AppHeader({
   userInitial,
   onBack,
   onProfile,
-  notificationTitle,
-  notificationMessage,
 }: AppHeaderProps) {
   return (
     <View style={styles.pageHeader}>
@@ -41,15 +37,6 @@ export default function AppHeader({
         <Text style={styles.title}>{title}</Text>
       </View>
       <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Demo notifications"
-          style={styles.notificationButton}
-          onPress={() => Alert.alert(notificationTitle, notificationMessage)}
-        >
-          <Text style={styles.notificationIcon}>🔔</Text>
-          <View style={styles.notificationDot} />
-        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={profileLabel}

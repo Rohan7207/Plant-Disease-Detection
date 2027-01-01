@@ -65,6 +65,15 @@ class Config:
     MAX_CONTENT_LENGTH = int(
         os.getenv("MAX_CONTENT_LENGTH", 10 * 1024 * 1024)
     )
+    # Leave room for multipart boundaries and headers inside Flask's request limit.
+    MULTIPART_OVERHEAD_BYTES = 64 * 1024
+    MAX_IMAGE_SIZE_BYTES = max(
+        0,
+        min(
+            int(os.getenv("MAX_IMAGE_SIZE_BYTES", 10 * 1024 * 1024)),
+            MAX_CONTENT_LENGTH - MULTIPART_OVERHEAD_BYTES,
+        ),
+    )
     
     # Redis configuration
     REDIS_URL = os.getenv(
@@ -75,6 +84,7 @@ class Config:
     DASHBOARD_CACHE_TTL = 60
 
     # Application configuration
+    HOST = os.getenv("FLASK_HOST", "0.0.0.0")
     DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
     PLANT_DISEASE_MODEL_VARIANT = os.getenv(
         "PLANT_DISEASE_MODEL_VARIANT",

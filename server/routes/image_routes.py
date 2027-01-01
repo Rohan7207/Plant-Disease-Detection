@@ -1,7 +1,7 @@
 
 import uuid
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, current_app, g
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy import select
 
@@ -18,6 +18,13 @@ image_service = ImageService()
 @image_bp.route("/images/upload", methods=["POST"])
 @jwt_required()
 def upload_image():
+
+    current_app.logger.info(
+        "Image upload request received stage=image_upload request_id=%s content_type=%s",
+        getattr(g, "request_id", "unavailable"),
+        request.mimetype,
+    )
+
     identity = get_jwt_identity()
 
     try:
